@@ -774,22 +774,37 @@ namespace Artisan.IPC
             return true;
         }
 
+        /// <summary>
+        /// Housing summoning bells are HousingEventObjects. The client does not consistently set their
+        /// targetable flag even though they remain interactable, so only require it for ordinary event objects.
+        /// </summary>
+        internal static bool IsRetainerBell(IGameObject obj)
+        {
+            return (obj.ObjectKind == ObjectKind.HousingEventObject || obj.ObjectKind == ObjectKind.EventObj) &&
+                   obj.Name.ToString().EqualsIgnoreCaseAny(BellName, "リテイナーベル");
+        }
+
+        internal static bool CanInteractWithRetainerBell(IGameObject obj)
+        {
+            return IsRetainerBell(obj) &&
+                   (obj.ObjectKind == ObjectKind.HousingEventObject || obj.IsTargetable());
+        }
+
         internal static IGameObject? GetReachableRetainerBell()
         {
+            if (Svc.Objects.LocalPlayer is not { } player)
+                return null;
+
             foreach (var x in Svc.Objects)
             {
-                if ((x.ObjectKind == ObjectKind.HousingEventObject || x.ObjectKind == ObjectKind.EventObj) && x.Name.ToString().EqualsIgnoreCaseAny(BellName, "リテイナーベル"))
-                {
-                    if (Vector3.Distance(x.Position, Svc.Objects.LocalPlayer.Position) < GetValidInteractionDistance(x) && x.IsTargetable())
-                    {
-                        return x;
-                    }
-                }
+                if (CanInteractWithRetainerBell(x) &&
+                    Vector3.Distance(x.Position, player.Position) < GetValidInteractionDistance(x))
+                    return x;
             }
             return null;
         }
 
-        /// <summary>The closest summoning bell the client knows about, however far away it is.</summary>
+        /// <summary>The closest summoning bell the client knows about, however far away.</summary>
         internal static IGameObject? GetNearestRetainerBell()
         {
             if (Svc.Objects.LocalPlayer is not { } player)
@@ -799,7 +814,7 @@ namespace Artisan.IPC
             var best = float.MaxValue;
             foreach (var x in Svc.Objects)
             {
-                if ((x.ObjectKind == ObjectKind.HousingEventObject || x.ObjectKind == ObjectKind.EventObj) && x.Name.ToString().EqualsIgnoreCaseAny(BellName, "リテイナーベル") && x.IsTargetable())
+                if (CanInteractWithRetainerBell(x))
                 {
                     var distance = Vector3.Distance(x.Position, player.Position);
                     if (distance < best)
