@@ -18,6 +18,15 @@ namespace Artisan.Autocraft
     // TODO: this should be all moved to appropriate places
     public static class EnduranceCraftWatcher
     {
+        private static int _lastListQuickSynthCount;
+        private static int _lastListQuickSynthMax;
+
+        public static void ResetListProgress()
+        {
+            _lastListQuickSynthCount = 0;
+            _lastListQuickSynthMax = 0;
+        }
+
         public static void Setup()
         {
             Crafting.CraftFinished += OnCraftFinished;
@@ -64,6 +73,8 @@ namespace Artisan.Autocraft
                 {
                     Svc.Log.Verbose("Advancing Crafting List");
                     CraftingListFunctions.CurrentIndex++;
+                    if (recipe is { } completedRecipe && finalStep.Progress >= craft.CraftProgress)
+                        CraftingListFunctions.RecordCompletedCraft(completedRecipe.RowId);
                 }
                 if (cancelled)
                 {
@@ -107,7 +118,27 @@ namespace Artisan.Autocraft
         private static void OnQuickSynthProgress(int cur, int max)
         {
             if (cur == 0)
+            {
+                _lastListQuickSynthCount = 0;
+                _lastListQuickSynthMax = max;
                 return;
+            }
+
+            if (CraftingListUI.Processing && CraftingListUI.CurrentProcessedItem != 0)
+            {
+                if (max != _lastListQuickSynthMax || cur < _lastListQuickSynthCount)
+                    _lastListQuickSynthCount = 0;
+
+                var completed = cur - _lastListQuickSynthCount;
+                if (completed > 0)
+                    CraftingListFunctions.RecordCompletedCraft(CraftingListUI.CurrentProcessedItem, completed);
+                _lastListQuickSynthCount = cur;
+                _lastListQuickSynthMax = max;
+            }
+            else
+            {
+                ResetListProgress();
+            }
 
             CraftingListFunctions.CurrentIndex++;
             if (P.Config.QuickSynthMode && Endurance.Enable && P.Config.CraftX > 0)
