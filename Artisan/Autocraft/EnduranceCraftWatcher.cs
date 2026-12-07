@@ -107,14 +107,14 @@ namespace Artisan.Autocraft
             }
         }
 
-        private static int lastQuickSynthCompleted;
+        private static int lastQuickSynthSucceeded;
         private static uint quickSynthRecipe;
 
-        private static void OnQuickSynthProgress(int cur, int max)
+        private static void OnQuickSynthProgress(int cur, int max, int succeeded)
         {
             if (cur == 0)
             {
-                lastQuickSynthCompleted = 0;
+                lastQuickSynthSucceeded = succeeded;
                 quickSynthRecipe = CraftingListUI.Processing ? CraftingListUI.CurrentProcessedItem : 0;
                 return;
             }
@@ -124,13 +124,13 @@ namespace Artisan.Autocraft
                 if (quickSynthRecipe != CraftingListUI.CurrentProcessedItem)
                 {
                     quickSynthRecipe = CraftingListUI.CurrentProcessedItem;
-                    lastQuickSynthCompleted = 0;
+                    lastQuickSynthSucceeded = succeeded;
                 }
 
-                var completed = cur - lastQuickSynthCompleted;
+                var completed = succeeded - lastQuickSynthSucceeded;
                 if (completed > 0)
                     CraftingListFunctions.RecordCompletedCraft(quickSynthRecipe, completed);
-                lastQuickSynthCompleted = cur;
+                lastQuickSynthSucceeded = succeeded;
             }
 
             CraftingListFunctions.CurrentIndex++;
