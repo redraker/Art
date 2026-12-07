@@ -1,4 +1,4 @@
-﻿using ECommons;
+using ECommons;
 using ECommons.DalamudServices;
 using System;
 
@@ -18,7 +18,8 @@ namespace Artisan.RawInformation
             try
             {
                 var v = Svc.PluginInterface.GetDalamudVersion();
-                if (v.BetaTrack.Equals("release", StringComparison.CurrentCultureIgnoreCase))
+                // BetaTrack may be null on client distributions that do not expose a staging track.
+                if (string.Equals(v.BetaTrack, "release", StringComparison.CurrentCultureIgnoreCase))
                 {
                     StagingChecked = true;
                     IsStaging = false;
@@ -31,9 +32,9 @@ namespace Artisan.RawInformation
                     return true;
                 }
             }
-            catch(Exception ex)
+            catch (Exception ex)
             {
-                ex.Log("Probably CN or something");
+                ex.Log("Unable to determine Dalamud staging track");
                 StagingChecked = true;
                 IsStaging = false;
                 return false;
