@@ -114,7 +114,7 @@ namespace Artisan.UI
                 return false;
             }
 
-                        instance.WindowName = $"{ListsStrings.PreflightTitle}###ArtisanListPreflight";
+            instance.WindowName = $"{ListsStrings.PreflightTitle}###ArtisanListPreflight";
             instance.Position = BellPromptWindow.NearMouse(new System.Numerics.Vector2(Theme.Px(520f), Theme.Px(420f)));
             instance.PositionCondition = ImGuiCond.Appearing;
             instance.IsOpen = true;
