@@ -112,6 +112,40 @@ namespace Artisan.CraftingLists
 
         public static TaskManager CLTM = new();
 
+        // Successful crafts recorded during the current list run. Skipped or failed entries are never counted.
+        private static readonly Dictionary<uint, int> CompletedCrafts = new();
+
+        public static void ResetCompletedCrafts() => CompletedCrafts.Clear();
+
+        public static void RecordCompletedCraft(uint recipeId, int count = 1)
+        {
+            if (!CraftingListUI.Processing || recipeId == 0 || count <= 0)
+                return;
+
+            CompletedCrafts[recipeId] = CompletedCrafts.GetValueOrDefault(recipeId) + count;
+        }
+
+        /// <summary>Removes user-list recipe rows only after every requested craft for that recipe succeeded.</summary>
+        public static void RemoveCompletedRecipes(NewCraftingList list)
+        {
+            if (list.IsPremade || CompletedCrafts.Count == 0)
+                return;
+
+            var completedIds = list.Recipes
+                .Where(x => x.Quantity > 0 && !(x.ListItemOptions?.Skipping ?? false))
+                .GroupBy(x => x.ID)
+                .Where(group => CompletedCrafts.GetValueOrDefault(group.Key) >= group.Sum(x => x.Quantity))
+                .Select(group => group.Key)
+                .ToHashSet();
+
+            if (completedIds.Count == 0)
+                return;
+
+            list.Recipes.RemoveAll(x => completedIds.Contains(x.ID) && !(x.ListItemOptions?.Skipping ?? false));
+            if (P.Config.NewCraftingLists.Contains(list))
+                P.Config.Save();
+        }
+
         /// <summary>Estimated time left on the list being processed. Worked out by the crafting window, from how the session is really going.</summary>
         public static TimeSpan ListEndTime => P.cw?.ListRemaining ?? TimeSpan.Zero;
 
@@ -296,6 +330,8 @@ namespace Artisan.CraftingLists
             else
             {
                 Svc.Log.Verbose("End of Index");
+                RemoveCompletedRecipes(selectedList);
+                CompletedCrafts.Clear();
                 CurrentIndex = 0;
                 CraftingListUI.Processing = false;
                 IPC.Feesh.ReleaseAll();
