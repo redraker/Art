@@ -28,6 +28,7 @@ namespace Artisan.CraftingLists
         public static int CurrentProcessedItemListCount;
         public static void StartList()
         {
+            CraftingListFunctions.ResetCompletedCrafts();
             CraftingListFunctions.Materials = null;
             CraftingListFunctions.CurrentIndex = 0;
             // Forget the last run's item, so a list that starts with the same one counts from 1 again
