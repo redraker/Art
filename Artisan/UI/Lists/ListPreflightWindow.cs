@@ -49,7 +49,7 @@ namespace Artisan.UI
         /// <summary>Set while the window was opened by <see cref="Preview"/>: nothing in it may start the list.</summary>
         private bool previewOnly;
 
-        private static bool Start(NewCraftingList list, bool preview)
+        private static bool Start(NewCraftingList list, bool preview, bool restockAttempted = false)
         {
             StopWatchingRestock();
 
@@ -102,7 +102,19 @@ namespace Artisan.UI
                     }
                 }
             }
-            instance.WindowName = $"{ListsStrings.PreflightTitle}###ArtisanListPreflight";
+            // If the retainer stock can help, automatically start the same safe restock flow used by the button.
+            // The follow-up preflight is marked as already attempted so partial stock cannot cause an endless loop.
+            if (!preview && !restockAttempted && instance.restockHelps &&
+                BellPromptWindow.BellAvailable && !RetainerInfo.TM.IsBusy)
+            {
+                var target = list;
+                BellPromptWindow.Restock(() => System.Threading.Tasks.Task.Run(() => RetainerInfo.RestockFromRetainers(target)));
+                StartAfterRestock(target);
+                instance.IsOpen = false;
+                return false;
+            }
+
+                        instance.WindowName = $"{ListsStrings.PreflightTitle}###ArtisanListPreflight";
             instance.Position = BellPromptWindow.NearMouse(new System.Numerics.Vector2(Theme.Px(520f), Theme.Px(420f)));
             instance.PositionCondition = ImGuiCond.Appearing;
             instance.IsOpen = true;
@@ -180,7 +192,7 @@ namespace Artisan.UI
 
             StopWatchingRestock();
             if (!Endurance.Enable && !CraftingListUI.Processing)
-                Start(list);
+                Start(list, false, restockAttempted: true);
         }
 
         private static void Begin(NewCraftingList list)
