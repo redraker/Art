@@ -780,8 +780,14 @@ namespace Artisan.IPC
         /// </summary>
         internal static bool IsRetainerBell(IGameObject obj)
         {
+            // The Korean housing bell is exposed as a HousingEventObject named "집사 초인종".
+            // Its localized EObjName lookup does not match BellName on this client, so identify
+            // the housing fixture by its observed, stable game object data ID as well.
+            if (obj.ObjectKind == ObjectKind.HousingEventObject && obj.DataId == 196630)
+                return true;
+
             return (obj.ObjectKind == ObjectKind.HousingEventObject || obj.ObjectKind == ObjectKind.EventObj) &&
-                   obj.Name.ToString().EqualsIgnoreCaseAny(BellName, "リテイナーベル");
+                   obj.Name.ToString().EqualsIgnoreCaseAny(BellName, "リテイナーベル", "집사 초인종");
         }
 
         internal static bool CanInteractWithRetainerBell(IGameObject obj)
