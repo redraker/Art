@@ -299,17 +299,18 @@ public unsafe class Artisan : IDalamudPlugin
 
     private void OnCommand(string command, string args)
     {
-        var subcommands = args.Split(' ');
-
-        if (subcommands.Length == 0)
+        var normalizedArgs = args?.Trim() ?? string.Empty;
+        if (normalizedArgs.Length == 0)
         {
-            PluginUi.IsOpen = !PluginUi.IsOpen;
+            PluginUi.OpenWindow = OpenWindow.Main;
+            PluginUi.IsOpen = true;
             return;
         }
 
+        var subcommands = normalizedArgs.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var firstArg = subcommands[0];
 
-        if (firstArg.ToLower() == "automode")
+        if (firstArg.Equals("automode", StringComparison.OrdinalIgnoreCase))
         {
             P.Config.AutoMode = !P.Config.AutoMode;
             P.Config.Save();
@@ -317,7 +318,7 @@ public unsafe class Artisan : IDalamudPlugin
         }
         if (subcommands.Length >= 2)
         {
-            if (firstArg.ToLower() == "lists")
+            if (firstArg.Equals("lists", StringComparison.OrdinalIgnoreCase))
             {
                 if (!CraftingListUI.Processing)
                 {
@@ -325,7 +326,7 @@ public unsafe class Artisan : IDalamudPlugin
                     {
                         if (P.Config.NewCraftingLists.TryGetFirst(x => x.ID == id, out var list))
                         {
-                            if (subcommands.Length >= 3 && subcommands[2].ToLower() == "start")
+                            if (subcommands.Length >= 3 && subcommands[2].Equals("start", StringComparison.OrdinalIgnoreCase))
                             {
                                 if (!Endurance.Enable)
                                 {
@@ -359,7 +360,7 @@ public unsafe class Artisan : IDalamudPlugin
                 }
             }
 
-            if (firstArg.ToLower() == "macros")
+            if (firstArg.Equals("macros", StringComparison.OrdinalIgnoreCase))
             {
                 if (Crafting.CurState is Crafting.State.IdleNormal or Crafting.State.IdleBetween)
                 {
@@ -390,9 +391,9 @@ public unsafe class Artisan : IDalamudPlugin
                 }
             }
 
-            if (firstArg.ToLower() is "endurance" or "repeat")
+            if (firstArg.Equals("endurance", StringComparison.OrdinalIgnoreCase) || firstArg.Equals("repeat", StringComparison.OrdinalIgnoreCase))
             {
-                if (subcommands[1].ToLower() is "start")
+                if (subcommands[1].Equals("start", StringComparison.OrdinalIgnoreCase))
                 {
                     if (CraftingListUI.Processing)
                     {
@@ -417,7 +418,7 @@ public unsafe class Artisan : IDalamudPlugin
                     }
                 }
 
-                if (subcommands[1].ToLower() is "stop")
+                if (subcommands[1].Equals("stop", StringComparison.OrdinalIgnoreCase))
                 {
                     if (!Endurance.Enable)
                     {
@@ -433,18 +434,18 @@ public unsafe class Artisan : IDalamudPlugin
             }
         }
 
-        PluginUi.IsOpen = !PluginUi.IsOpen;
-        PluginUi.OpenWindow = firstArg.ToLower() switch
+        PluginUi.OpenWindow = firstArg.ToLowerInvariant() switch
         {
             "lists" => OpenWindow.Lists,
             "endurance" or "repeat" => OpenWindow.Endurance,
             "settings" => OpenWindow.Main,
             "macros" => OpenWindow.Macro,
             "builder" => OpenWindow.SpecialList,
-            "workshop" => OpenWindow.FCWorkshop,
+            "workshop" or "workshops" => OpenWindow.FCWorkshop,
             "sim" => OpenWindow.Simulator,
-            _ => PluginUi.OpenWindow
+            _ => OpenWindow.Main
         };
+        PluginUi.IsOpen = true;
     }
 
     private void DrawConfigUI()
@@ -504,4 +505,3 @@ public unsafe class Artisan : IDalamudPlugin
         }
     }
 }
-
