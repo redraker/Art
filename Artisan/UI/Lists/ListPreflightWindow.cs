@@ -172,7 +172,13 @@ namespace Artisan.UI
                 // Still walking to a bell, or the restock is about to be queued. If neither, it never happened
                 // (the walk was cancelled, or the retainers had nothing to give).
                 if (!BellPromptWindow.Active && now - restockRequestedAt > 5000)
+                {
                     StopWatchingRestock();
+                    // If the bell interaction was cancelled or no withdrawal could be queued, restore the
+                    // preflight window instead of leaving the player with a silently closed list.
+                    if (!Endurance.Enable && !CraftingListUI.Processing)
+                        Start(list, false, restockAttempted: true);
+                }
                 return;
             }
 
