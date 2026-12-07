@@ -53,6 +53,7 @@ public static unsafe class Crafting
     public static bool CanCancelQS = false;
 
     public static (int Cur, int Max) QuickSynthState { get; private set; }
+    public static int QuickSynthSucceeded { get; private set; }
     public static bool QuickSynthCompleted => QuickSynthState.Cur == QuickSynthState.Max && QuickSynthState.Max > 0;
 
     public delegate void CraftStartedDelegate(Recipe recipe, CraftState craft, StepState initialStep, bool trial);
@@ -66,7 +67,7 @@ public static unsafe class Crafting
     public delegate void CraftFinishedDelegate(Recipe? recipe, CraftState craft, StepState finalStep, bool cancelled);
     public static event CraftFinishedDelegate? CraftFinished;
 
-    public delegate void QuickSynthProgressDelegate(int cur, int max);
+    public delegate void QuickSynthProgressDelegate(int cur, int max, int succeeded);
     public static event QuickSynthProgressDelegate? QuickSynthProgress;
 
     private static StepState? _predictedNextStep; // set when receiving Advance*Action messages
@@ -504,14 +505,14 @@ public static unsafe class Crafting
         if (Svc.Condition[ConditionFlag.PreparingToCraft])
         {
             CanCancelQS = false;
-            UpdateQuickSynthState((0, 0));
+            UpdateQuickSynthState((0, 0, 0));
             CurRecipe = null;
             return State.IdleBetween; // exit quick-craft menu
         }
         else
         {
             var quickSynth = GetQuickSynthAddon();
-            UpdateQuickSynthState(quickSynth != null ? GetQuickSynthState(quickSynth) : (0, 0));
+            UpdateQuickSynthState(quickSynth != null ? GetQuickSynthState(quickSynth) : (0, 0, 0));
             return State.QuickCraft;
         }
     }
@@ -555,25 +556,24 @@ public static unsafe class Crafting
         return addon;
     }
 
-    private static (int cur, int max) GetQuickSynthState(AtkUnitBase* quickSynthWindow)
+    private static (int cur, int max, int succeeded) GetQuickSynthState(AtkUnitBase* quickSynthWindow)
     {
         var cur = quickSynthWindow->AtkValues[3].Int;
         var max = quickSynthWindow->AtkValues[4].Int;
-        //var succeededNQ = quickSynthWindow->AtkValues[5].Int;
-        //var succeededHQ = quickSynthWindow->AtkValues[8].Int;
-        //var failed = quickSynthWindow->AtkValues[6].Int;
-        //var ItemId = quickSynthWindow->AtkValues[7].UInt;
-        return (cur, max);
+        var succeededNQ = quickSynthWindow->AtkValues[5].Int;
+        var succeededHQ = quickSynthWindow->AtkValues[8].Int;
+        return (cur, max, succeededNQ + succeededHQ);
     }
 
-    private static void UpdateQuickSynthState((int cur, int max) state)
+    private static void UpdateQuickSynthState((int cur, int max, int succeeded) state)
     {
-        if (QuickSynthState == state)
+        if (QuickSynthState == (state.cur, state.max) && QuickSynthSucceeded == state.succeeded)
             return;
 
-        QuickSynthState = state;
-        Svc.Log.Debug($"Quick-synth progress update: {QuickSynthState} {Environment.TickCount64}");
-        QuickSynthProgress?.Invoke(QuickSynthState.Cur, QuickSynthState.Max);
+        QuickSynthState = (state.cur, state.max);
+        QuickSynthSucceeded = state.succeeded;
+        Svc.Log.Debug($"Quick-synth progress update: {QuickSynthState}, succeeded {QuickSynthSucceeded} {Environment.TickCount64}");
+        QuickSynthProgress?.Invoke(QuickSynthState.Cur, QuickSynthState.Max, QuickSynthSucceeded);
     }
 
     private static int GetStepIndex(AddonSynthesis* synthWindow) => synthWindow->AtkUnitBase.AtkValues[15].Int;
