@@ -795,6 +795,18 @@ namespace Artisan.IPC
             if (Svc.Objects.LocalPlayer is not { } player)
                 return null;
 
+            // Log nearby event objects periodically so we can identify housing bells whose
+            // object kind, data ID, or localized name differs from the assumptions above.
+            if (EzThrottler.Throttle("RetainerBellObjectDiagnostics", 5000))
+            {
+                foreach (var candidate in Svc.Objects.Where(x =>
+                    (x.ObjectKind == ObjectKind.HousingEventObject || x.ObjectKind == ObjectKind.EventObj) &&
+                    Vector3.Distance(x.Position, player.Position) <= 10f))
+                {
+                    Svc.Log.Debug($"[RetainerBellDiagnostic] Kind={candidate.ObjectKind}, DataId={candidate.DataId}, Name='{candidate.Name}', Targetable={candidate.IsTargetable()}, Distance={Vector3.Distance(candidate.Position, player.Position):F2}");
+                }
+            }
+
             foreach (var x in Svc.Objects)
             {
                 if (CanInteractWithRetainerBell(x) &&
