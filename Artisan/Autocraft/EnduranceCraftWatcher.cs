@@ -73,8 +73,6 @@ namespace Artisan.Autocraft
                 {
                     Svc.Log.Verbose("Advancing Crafting List");
                     CraftingListFunctions.CurrentIndex++;
-                    if (recipe is { } completedRecipe && finalStep.Progress >= craft.CraftProgress)
-                        CraftingListFunctions.RecordCompletedCraft(completedRecipe.RowId);
                 }
                 if (cancelled)
                 {
@@ -130,8 +128,6 @@ namespace Artisan.Autocraft
                     _lastListQuickSynthCount = 0;
 
                 var completed = cur - _lastListQuickSynthCount;
-                if (completed > 0)
-                    CraftingListFunctions.RecordCompletedCraft(CraftingListUI.CurrentProcessedItem, completed);
                 _lastListQuickSynthCount = cur;
                 _lastListQuickSynthMax = max;
             }
