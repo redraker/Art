@@ -209,7 +209,7 @@ public class ExpertSolver : Solver
 
             return Skills.SteadyHand;
         }
-        if (step.Condition == Condition.Centered && step.Durability > rapidDura)
+        if (step.Condition == Condition.Centered && step.Durability > rapidDura && (cfg.RapidSynthYoloAllowed || CanRecoverCenteredRapid(craft, step)))
         {
             // centered rapid is very good value, even disregarding last-chance or veneration concerns
             if (CU(craft, step, Skills.RapidSynthesis))
@@ -218,12 +218,12 @@ public class ExpertSolver : Solver
         if (step.Condition is Condition.Sturdy or Condition.Robust && step.Durability > rapidDura && lastChance)
         {
             // last-chance half-dura intensive/rapid, regardless of veneration
-            return SolveOpenerMuMeTouch(craft, step, cfg.MuMeIntensiveLastResort);
+            return SolveOpenerMuMeTouch(cfg, craft, step, cfg.MuMeIntensiveLastResort);
         }
         if (step.Condition == Condition.Malleable && step.Durability > rapidDura)
         {
             // last-chance OR preferred intensive/rapid, regardless of veneration
-            return SolveOpenerMuMeTouch(craft, step, cfg.MuMeIntensiveMalleable || cfg.MuMeIntensiveLastResort && lastChance);
+            return SolveOpenerMuMeTouch(cfg, craft, step, cfg.MuMeIntensiveMalleable || cfg.MuMeIntensiveLastResort && lastChance);
         }
         if (step.Condition == Condition.Good && cfg.MuMeIntensiveGood && Simulator.GetDurabilityCost(step, Skills.IntensiveSynthesis) < step.Durability)
         {
@@ -241,7 +241,7 @@ public class ExpertSolver : Solver
 
         // half-dura conditions are a worthy usage of durability at this point (don't observe)
         if (step.Condition is Condition.Sturdy or Condition.Robust && step.Durability > rapidDura && CU(craft, step, Skills.RapidSynthesis))
-            return SolveOpenerMuMeTouch(craft, step, cfg.MuMeIntensiveLastResort && lastChance);
+            return SolveOpenerMuMeTouch(cfg, craft, step, cfg.MuMeIntensiveLastResort && lastChance);
         if (cfg.MuMeAllowObserve && step.MuscleMemoryLeft > 1 && step.Durability < craft.CraftDurability)
         {
             // conserve durability rather than gamble away
@@ -255,11 +255,39 @@ public class ExpertSolver : Solver
         if (step.Durability <= rapidDura && CU(craft, step, Skills.Observe))
             return Skills.Observe;
 
-        return SolveOpenerMuMeTouch(craft, step, cfg.MuMeIntensiveLastResort && lastChance);
+        return SolveOpenerMuMeTouch(cfg, craft, step, cfg.MuMeIntensiveLastResort && lastChance);
     }
 
-    private static Skills SolveOpenerMuMeTouch(CraftState craft, StepState step, bool intensive)
-        => !intensive ? Skills.RapidSynthesis : Simulator.CanUseAction(craft, step, Skills.IntensiveSynthesis) ? Skills.IntensiveSynthesis : step.HeartAndSoulAvailable && CU(craft, step, Skills.HeartAndSoul) ? Skills.HeartAndSoul : Skills.RapidSynthesis;
+    private static Skills SolveOpenerMuMeTouch(ExpertSolverSettings cfg, CraftState craft, StepState step, bool intensive)
+    {
+        if (intensive)
+        {
+            if (Simulator.CanUseAction(craft, step, Skills.IntensiveSynthesis))
+                return Skills.IntensiveSynthesis;
+            if (step.HeartAndSoulAvailable && CU(craft, step, Skills.HeartAndSoul))
+                return Skills.HeartAndSoul;
+        }
+
+        if (cfg.RapidSynthYoloAllowed && CU(craft, step, Skills.RapidSynthesis))
+            return Skills.RapidSynthesis;
+
+        // When gambles are disabled, prefer a guaranteed synthesis action during Muscle Memory.
+        if (CU(craft, step, Skills.CarefulSynthesis) &&
+            (step.Durability > Simulator.GetDurabilityCost(step, Skills.CarefulSynthesis) ||
+             step.Progress + Simulator.CalculateProgress(craft, step, Skills.CarefulSynthesis) >= craft.CraftProgress))
+            return Skills.CarefulSynthesis;
+
+        return CU(craft, step, Skills.Observe) ? Skills.Observe : Skills.None;
+    }
+
+    private static bool CanRecoverCenteredRapid(CraftState craft, StepState step)
+    {
+        var rapidDura = Simulator.GetDurabilityCost(step, Skills.RapidSynthesis);
+        var carefulDura = Simulator.GetDurabilityCost(step, Skills.CarefulSynthesis);
+        return step.Durability >= rapidDura + carefulDura &&
+               step.RemainingCP >= Simulator.GetCPCost(step, Skills.CarefulSynthesis) &&
+               Simulator.CalculateProgress(craft, step, Skills.CarefulSynthesis) >= craft.CraftProgress - step.Progress;
+    }
 
     private static Recommendation SolveMid(ExpertProfile profile, CraftState craft, StepState step, int progressDeficit, int availableCP)
     {
