@@ -1262,12 +1262,14 @@ public class ExpertSolver : Solver
                 return Skills.MastersMend;
         }
 
-        // just pray
-        if (step.Durability > 10)
+        // Only take the unsteady Rapid Synthesis gamble when the profile explicitly allows it.
+        // Previously this branch ignored RapidSynthYoloAllowed whenever more than 10 durability remained,
+        // making the setting ineffective in the most common out-of-options case.
+        if (cfg.RapidSynthYoloAllowed && step.Durability > 10 && CU(craft, step, Skills.RapidSynthesis))
             return Skills.RapidSynthesis;
         if (CU(craft, step, Skills.Observe))
             return Skills.Observe;
-        return cfg.RapidSynthYoloAllowed ? Skills.RapidSynthesis : Skills.None;
+        return cfg.RapidSynthYoloAllowed && CU(craft, step, Skills.RapidSynthesis) ? Skills.RapidSynthesis : Skills.None;
     }
 
     private static bool CanUseSynthForFinisher(CraftState craft, StepState step, Skills action)
