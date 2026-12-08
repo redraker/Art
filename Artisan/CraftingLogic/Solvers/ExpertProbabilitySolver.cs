@@ -115,8 +115,12 @@ public sealed class ExpertProbabilitySolver : Solver
             var solver = (ExpertSolver)_baseline.Clone();
             var step = initialStep with { };
 
+            // Use the same random stream for every candidate at this exact craft
+            // state. Common random numbers make action comparisons less noisy.
+            var random = new Random(CreateTrialSeed(initialStep, trial));
+
             var (firstResult, nextStep) = Simulator.Execute(
-                craft, step, firstAction, RandomRoll(), RandomRoll());
+                craft, step, firstAction, RandomRoll(random), RandomRoll(random));
 
             if (firstResult == Simulator.ExecuteResult.CantUse)
             {
@@ -135,7 +139,7 @@ public sealed class ExpertProbabilitySolver : Solver
                     break;
 
                 var (result, next) = Simulator.Execute(
-                    craft, step, recommendation.Action, RandomRoll(), RandomRoll());
+                    craft, step, recommendation.Action, RandomRoll(random), RandomRoll(random));
 
                 if (result == Simulator.ExecuteResult.CantUse)
                     break;
@@ -172,5 +176,13 @@ public sealed class ExpertProbabilitySolver : Solver
         return totalScore / RolloutCount;
     }
 
-    private static float RandomRoll() => (float)Random.Shared.NextDouble();
+    private static int CreateTrialSeed(StepState step, int trial)
+    {
+        var stateHash = HashCode.Combine(
+            step.Index, step.Progress, step.Quality, step.Durability,
+            step.RemainingCP, step.IQStacks, (int)step.Condition, step.PrevComboAction);
+        return HashCode.Combine(stateHash, trial);
+    }
+
+    private static float RandomRoll(Random random) => (float)random.NextDouble();
 }
