@@ -148,13 +148,15 @@ public sealed class ExpertProbabilitySolver : Solver
             }
 
             var status = Simulator.Status(craft, step);
-            var completed = status is Simulator.CraftStatus.SucceededQ1
+            var simulatorSucceeded = status is Simulator.CraftStatus.SucceededQ1
                 or Simulator.CraftStatus.SucceededQ2
                 or Simulator.CraftStatus.SucceededQ3
                 or Simulator.CraftStatus.SucceededMaxQuality
                 or Simulator.CraftStatus.SucceededSomeQuality
                 or Simulator.CraftStatus.SucceededNoQualityReq
                 or Simulator.CraftStatus.SucceededMetQualityReq;
+            var completed = simulatorSucceeded
+                && (craft.CraftRequiredQuality <= 0 || step.Quality >= craft.CraftRequiredQuality);
 
             var progressRatio = craft.CraftProgress > 0
                 ? Math.Clamp((double)step.Progress / craft.CraftProgress, 0, 1)
