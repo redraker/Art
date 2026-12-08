@@ -384,7 +384,7 @@ public class ExpertSolver : Solver
                 return new(Skills.Veneration, "mid pre quality: progress"); // TODO: reconsider this heuristic
             if (progressDeficit <= Simulator.CalculateProgress(craft, step, Skills.PrudentSynthesis) && step.Durability > Simulator.GetDurabilityCost(step, Skills.PrudentSynthesis) && CU(craft, step, Skills.PrudentSynthesis))
                 return new(SafeCraftAction(craft, step, Skills.PrudentSynthesis), "mid pre quality: progress"); // TODO: reconsider (minimal cost action when we need just a little more progress)
-            if (step.Durability > Simulator.GetDurabilityCost(step, Skills.RapidSynthesis) && CU(craft, step, Skills.RapidSynthesis))
+            if (cfg.RapidSynthYoloAllowed && step.Durability > Simulator.GetDurabilityCost(step, Skills.RapidSynthesis) && CU(craft, step, Skills.RapidSynthesis))
                 return new(SafeCraftAction(craft, step, Skills.RapidSynthesis), "mid pre quality: progress");
         }
         // wait...
@@ -975,7 +975,7 @@ public class ExpertSolver : Solver
                     return Skills.Observe;
 
                 // now it's time to risk it for the progress biscuit, even on bad conditions
-                if (step.Durability > Simulator.GetDurabilityCost(step, Skills.RapidSynthesis) && CU(craft, step, Skills.RapidSynthesis))
+                if (cfg.RapidSynthYoloAllowed && step.Durability > Simulator.GetDurabilityCost(step, Skills.RapidSynthesis) && CU(craft, step, Skills.RapidSynthesis))
                     return Skills.RapidSynthesis;
 
                 // oops, need dura... wait for manipulation or a pliant repair
