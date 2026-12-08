@@ -774,22 +774,55 @@ namespace Artisan.IPC
             return true;
         }
 
+        /// <summary>
+        /// Housing summoning bells are HousingEventObjects. The client does not consistently set their
+        /// targetable flag even though they remain interactable, so only require it for ordinary event objects.
+        /// </summary>
+        internal static bool IsRetainerBell(IGameObject obj)
+        {
+            // The Korean housing bell is exposed as a HousingEventObject named "집사 초인종".
+            // Its localized EObjName lookup does not match BellName on this client, so identify
+            // the housing fixture by its observed, stable game object data ID as well.
+            if (obj.ObjectKind == ObjectKind.HousingEventObject && obj.DataId == 196630)
+                return true;
+
+            return (obj.ObjectKind == ObjectKind.HousingEventObject || obj.ObjectKind == ObjectKind.EventObj) &&
+                   obj.Name.ToString().EqualsIgnoreCaseAny(BellName, "リテイナーベル", "집사 초인종");
+        }
+
+        internal static bool CanInteractWithRetainerBell(IGameObject obj)
+        {
+            return IsRetainerBell(obj) &&
+                   (obj.ObjectKind == ObjectKind.HousingEventObject || obj.IsTargetable());
+        }
+
         internal static IGameObject? GetReachableRetainerBell()
         {
+            if (Svc.Objects.LocalPlayer is not { } player)
+                return null;
+
+            // Log nearby event objects periodically so we can identify housing bells whose
+            // object kind, data ID, or localized name differs from the assumptions above.
+            if (EzThrottler.Throttle("RetainerBellObjectDiagnostics", 5000))
+            {
+                foreach (var candidate in Svc.Objects.Where(x =>
+                    (x.ObjectKind == ObjectKind.HousingEventObject || x.ObjectKind == ObjectKind.EventObj) &&
+                    Vector3.Distance(x.Position, player.Position) <= 10f))
+                {
+                    Svc.Log.Debug($"[RetainerBellDiagnostic] Kind={candidate.ObjectKind}, DataId={candidate.DataId}, Name='{candidate.Name}', Targetable={candidate.IsTargetable()}, Distance={Vector3.Distance(candidate.Position, player.Position):F2}");
+                }
+            }
+
             foreach (var x in Svc.Objects)
             {
-                if ((x.ObjectKind == ObjectKind.HousingEventObject || x.ObjectKind == ObjectKind.EventObj) && x.Name.ToString().EqualsIgnoreCaseAny(BellName, "リテイナーベル"))
-                {
-                    if (Vector3.Distance(x.Position, Svc.Objects.LocalPlayer.Position) < GetValidInteractionDistance(x) && x.IsTargetable())
-                    {
-                        return x;
-                    }
-                }
+                if (CanInteractWithRetainerBell(x) &&
+                    Vector3.Distance(x.Position, player.Position) < GetValidInteractionDistance(x))
+                    return x;
             }
             return null;
         }
 
-        /// <summary>The closest summoning bell the client knows about, however far away it is.</summary>
+        /// <summary>The closest summoning bell the client knows about, however far away.</summary>
         internal static IGameObject? GetNearestRetainerBell()
         {
             if (Svc.Objects.LocalPlayer is not { } player)
@@ -799,7 +832,7 @@ namespace Artisan.IPC
             var best = float.MaxValue;
             foreach (var x in Svc.Objects)
             {
-                if ((x.ObjectKind == ObjectKind.HousingEventObject || x.ObjectKind == ObjectKind.EventObj) && x.Name.ToString().EqualsIgnoreCaseAny(BellName, "リテイナーベル") && x.IsTargetable())
+                if (CanInteractWithRetainerBell(x))
                 {
                     var distance = Vector3.Distance(x.Position, player.Position);
                     if (distance < best)
