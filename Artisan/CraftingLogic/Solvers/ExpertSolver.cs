@@ -1220,7 +1220,7 @@ public class ExpertSolver : Solver
         // Centered Rapid Synthesis is a 75% progress action. It is safe to try here only
         // when a failed attempt still leaves enough durability and CP for guaranteed Careful Synthesis.
         // This preserves craft-completion reliability while taking advantage of the increased success rate.
-        if (cfg.RapidSynthYoloAllowed && step.Condition == Condition.Centered &&
+        if (step.Condition == Condition.Centered &&
             CU(craft, step, Skills.RapidSynthesis) &&
             step.Durability >= Simulator.GetDurabilityCost(step, Skills.RapidSynthesis) + Simulator.GetDurabilityCost(step, Skills.CarefulSynthesis) &&
             step.RemainingCP >= Simulator.GetCPCost(step, Skills.CarefulSynthesis) &&
