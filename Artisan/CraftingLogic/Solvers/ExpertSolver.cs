@@ -307,6 +307,16 @@ public class ExpertSolver : Solver
              step.Progress + Simulator.CalculateProgress(craft, step, Skills.CarefulSynthesis) >= craft.CraftProgress))
             return Skills.CarefulSynthesis;
 
+        if (CU(craft, step, Skills.BasicSynthesis) &&
+            (step.Durability > Simulator.GetDurabilityCost(step, Skills.BasicSynthesis) ||
+             step.Progress + Simulator.CalculateProgress(craft, step, Skills.BasicSynthesis) >= craft.CraftProgress))
+            return Skills.BasicSynthesis;
+
+        if (step.Durability <= 10 && CU(craft, step, Skills.Manipulation))
+            return Skills.Manipulation;
+        if (step.Durability <= 10 && CU(craft, step, Skills.MastersMend))
+            return Skills.MastersMend;
+
         return CU(craft, step, Skills.Observe) ? Skills.Observe : Skills.None;
     }
 
