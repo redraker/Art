@@ -536,9 +536,20 @@ public static class Simulator
     {
         if (step.MaterialMiracleActive)
         {
-            // initial testing suggests that all MM conditions have an equal chance
-            var MMConditions = new List<Condition> { Condition.Good, Condition.Centered, Condition.Sturdy, Condition.Pliant, Condition.Malleable, Condition.Primed };
-            return Random.Shared.GetItems(MMConditions.ToArray(), 1)[0];
+            // Initial testing suggests that all Material Miracle conditions have
+            // an equal chance. Use the supplied roll so simulations remain
+            // reproducible and candidate rollouts can share the same random stream.
+            ReadOnlySpan<Condition> materialMiracleConditions =
+            [
+                Condition.Good,
+                Condition.Centered,
+                Condition.Sturdy,
+                Condition.Pliant,
+                Condition.Malleable,
+                Condition.Primed
+            ];
+            var index = Math.Min((int)(roll * materialMiracleConditions.Length), materialMiracleConditions.Length - 1);
+            return materialMiracleConditions[index];
         }
         for (int i = 1; i < craft.CraftConditionProbabilities.Length; ++i)
         {
