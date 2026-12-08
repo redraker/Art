@@ -1,0 +1,52 @@
+name: Build Artisan (Expert Probability Solver)
+
+on:
+  push:
+    branches:
+      - feature/expert-solver-rework
+  pull_request:
+    branches:
+      - feature/expert-solver-rework
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Download Dalamud development assemblies
+        shell: bash
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/.dalamud"
+          curl --fail --location --retry 3 \
+            https://goatcorp.github.io/dalamud-distrib/latest.zip \
+            --output "$RUNNER_TEMP/dalamud.zip"
+          unzip -q "$RUNNER_TEMP/dalamud.zip" -d "$GITHUB_WORKSPACE/.dalamud"
+
+      - name: Build Artisan
+        run: >
+          dotnet build Artisan/Artisan.csproj
+          --configuration Release
+          --property:EnableWindowsTargeting=true
+          --property:DalamudLibPath="$GITHUB_WORKSPACE/.dalamud/"
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: Artisan-expert-probability-build
+          path: |
+            Artisan/bin/Release/
+          if-no-files-found: error
+          retention-days: 14
