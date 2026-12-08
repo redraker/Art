@@ -177,18 +177,14 @@ public sealed class ExpertProbabilitySolver : Solver
 
             // Completion remains the primary objective. Once completed, reward the
             // actual expert quality breakpoint reached rather than raw quality ratio.
-            var qualityTierScore = status switch
-            {
-                Simulator.CraftStatus.SucceededQ1 => 5_000,
-                Simulator.CraftStatus.SucceededQ2 => 10_000,
-                Simulator.CraftStatus.SucceededQ3 => 15_000,
-                Simulator.CraftStatus.SucceededMaxQuality => 20_000,
-                Simulator.CraftStatus.SucceededMetQualityReq => 20_000,
-                Simulator.CraftStatus.SucceededSomeQuality => craft.CraftQualityMax > 0
-                    ? (int)(Math.Clamp((double)step.Quality / craft.CraftQualityMax, 0, 1) * 20_000)
-                    : 0,
-                _ => 0
-            };
+            // Use the recipe's actual quality breakpoints even when Status reports
+            // SucceededMetQualityReq before it can report Q1/Q2/Q3.
+            var qualityTierScore = craft.CraftQualityMax > 0 && step.Quality >= craft.CraftQualityMax ? 20_000
+                : step.Quality >= craft.CraftQualityMin3 ? 15_000
+                : step.Quality >= craft.CraftQualityMin2 ? 10_000
+                : step.Quality >= craft.CraftQualityMin1 ? 5_000
+                : status == Simulator.CraftStatus.SucceededMetQualityReq ? 2_500
+                : 0;
 
             scores[trial] = 100_000 + qualityTierScore;
         }
