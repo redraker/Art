@@ -475,7 +475,18 @@ namespace Artisan.UI
 
                 Vital(CommonStrings.Progress, step.Progress, craft.CraftProgress, Theme.Success);
                 if (craft.CraftQualityMax > 0)
+                {
                     Vital(RaphaelCacheStrings.Quality, step.Quality, craft.CraftQualityMax, Theme.Info);
+
+                    // HQ chance is determined by the current quality percentage, so refresh it on every craft step.
+                    if (craft.CraftHQ && !craft.CraftCollectible)
+                    {
+                        var qualityPercent = (double)step.Quality / craft.CraftQualityMax * 100;
+                        var hqChance = Calculations.GetHQChance(qualityPercent);
+                        var chanceColour = Theme.Readable(hqChance >= 80 ? Theme.Success : hqChance >= 40 ? Theme.Warning : Theme.Danger);
+                        LabelledBar("HQ 성공 확률", $"{hqChance}%", hqChance / 100f, chanceColour);
+                    }
+                }
                 // Durability turns red once another action or two would break the item
                 Vital(CommonStrings.Durability2, step.Durability, craft.CraftDurability, step.Durability <= 20 ? Theme.Danger : Theme.Warning);
                 Vital(CommonStrings.CP, step.RemainingCP, craft.StatCP, Theme.Accent);
