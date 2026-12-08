@@ -958,7 +958,7 @@ public class ExpertSolver : Solver
                     return Skills.TrainedPerfection;
 
                 // ...and while we favor rapid if it has a favorable condition...
-                if (step.Condition is Condition.Centered or Condition.Sturdy or Condition.Robust or Condition.Malleable && step.Durability > Simulator.GetDurabilityCost(step, Skills.RapidSynthesis) && CU(craft, step, Skills.RapidSynthesis))
+                if (cfg.RapidSynthYoloAllowed && step.Condition is Condition.Centered or Condition.Sturdy or Condition.Robust or Condition.Malleable && step.Durability > Simulator.GetDurabilityCost(step, Skills.RapidSynthesis) && CU(craft, step, Skills.RapidSynthesis))
                     return Skills.RapidSynthesis;
 
                 // ...we should still set up TP->groundwork before rapid on any other condition
@@ -986,7 +986,7 @@ public class ExpertSolver : Solver
         }
 
         // use rapid if there's a nice condition for it
-        if (step.Condition is Condition.Centered or Condition.Sturdy or Condition.Robust or Condition.Malleable && step.Durability > Simulator.GetDurabilityCost(step, Skills.RapidSynthesis) && CU(craft, step, Skills.RapidSynthesis))
+        if (cfg.RapidSynthYoloAllowed && step.Condition is Condition.Centered or Condition.Sturdy or Condition.Robust or Condition.Malleable && step.Durability > Simulator.GetDurabilityCost(step, Skills.RapidSynthesis) && CU(craft, step, Skills.RapidSynthesis))
             return Skills.RapidSynthesis;
 
         if (step.TrainedPerfectionAvailable && cfg.MidUseTP is MidUseTPSetting.MidUseTPGroundwork or MidUseTPSetting.MidUseTPEitherPreQuality && step.WasteNotLeft == 0)
