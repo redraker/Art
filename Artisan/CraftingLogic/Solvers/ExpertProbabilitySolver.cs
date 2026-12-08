@@ -1,3 +1,4 @@
+using Artisan.RawInformation;
 using Artisan.RawInformation.Character;
 using System;
 using System.Collections.Generic;
@@ -48,7 +49,7 @@ public sealed class ExpertProbabilitySolver : Solver
         Skills.BasicSynthesis
     ];
 
-    private readonly ExpertSolver _baseline = new();
+    private ExpertSolver _baseline = new();
 
     public override void SetActiveProfile(ExpertSolverProfiles.ExpertProfile activeProfile)
         => _baseline.SetActiveProfile(activeProfile);
