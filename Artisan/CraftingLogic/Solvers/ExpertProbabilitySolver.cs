@@ -1,0 +1,163 @@
+using Artisan.RawInformation.Character;
+using System;
+using System.Collections.Generic;
+
+namespace Artisan.CraftingLogic.Solvers;
+
+/// <summary>
+/// An opt-in Expert solver which compares the existing Expert solver's recommendation
+/// with a small set of legal synthesis alternatives using stochastic forward simulations.
+/// The existing Expert solver and all of its settings remain untouched.
+/// </summary>
+public sealed class ExpertProbabilitySolverDefinition : ISolverDefinition
+{
+    public const string EnglishName = "Expert Recipe Solver (Probability Up)";
+
+    public IEnumerable<ISolverDefinition.Desc> Flavours(CraftState craft)
+    {
+        if (craft.CraftExpert)
+            yield return new(this, 0, 1, "고난이도 확률업",
+                craft.StatLevel < 90 ? "Requires Level 90" : !craft.UnlockedManipulation ? "You need to unlock Manipulation" : "");
+    }
+
+    public IEnumerable<ISolverDefinition.Desc> Flavours()
+    {
+        yield return new(this, 0, 1, "고난이도 확률업");
+    }
+
+    public Solver Create(CraftState craft, int flavour) => new ExpertProbabilitySolver();
+}
+
+/// <summary>
+/// Keeps the original Expert solver as its decision-making baseline. At each step it
+/// evaluates the baseline action and legal synthesis alternatives over multiple random
+/// action-success and condition rolls. Completion probability is weighted ahead of quality.
+/// </summary>
+public sealed class ExpertProbabilitySolver : Solver
+{
+    private const int RolloutCount = 16;
+    private const int MaxRolloutSteps = 100;
+
+    private static readonly Skills[] SynthesisCandidates =
+    [
+        Skills.RapidSynthesis,
+        Skills.IntensiveSynthesis,
+        Skills.CarefulSynthesis,
+        Skills.PrudentSynthesis,
+        Skills.Groundwork,
+        Skills.BasicSynthesis
+    ];
+
+    private readonly ExpertSolver _baseline = new();
+
+    public override void SetActiveProfile(ExpertSolverProfiles.ExpertProfile activeProfile)
+        => _baseline.SetActiveProfile(activeProfile);
+
+    public override Solver Clone()
+    {
+        var clone = (ExpertProbabilitySolver)MemberwiseClone();
+        clone._baseline = (ExpertSolver)_baseline.Clone();
+        return clone;
+    }
+
+    public override Recommendation Solve(CraftState craft, StepState step)
+    {
+        if (!craft.CraftExpert)
+            return _baseline.Solve(craft, step);
+
+        var baselineRecommendation = _baseline.Solve(craft, step);
+        if (baselineRecommendation.Action == Skills.None)
+            return baselineRecommendation;
+
+        var candidates = new List<Skills> { baselineRecommendation.Action };
+        foreach (var action in SynthesisCandidates)
+        {
+            if (action == Skills.RapidSynthesis && !_baseline.ActiveProfile.Settings.RapidSynthYoloAllowed)
+                continue;
+
+            if (action != baselineRecommendation.Action && Simulator.CanUseAction(craft, step, action))
+                candidates.Add(action);
+        }
+
+        if (candidates.Count == 1)
+            return baselineRecommendation;
+
+        var bestAction = baselineRecommendation.Action;
+        var bestScore = EvaluateAction(bestAction, craft, step);
+
+        // Keep the baseline on ties. This prevents sampling noise from needlessly
+        // replacing a decision the original solver already considers appropriate.
+        for (var i = 1; i < candidates.Count; ++i)
+        {
+            var score = EvaluateAction(candidates[i], craft, step);
+            if (score > bestScore + 0.001)
+            {
+                bestScore = score;
+                bestAction = candidates[i];
+            }
+        }
+
+        return bestAction == baselineRecommendation.Action
+            ? baselineRecommendation
+            : new(bestAction, $"확률업 평가: 기존 추천 {baselineRecommendation.Action.NameOfAction()} 대신 선택");
+    }
+
+    private double EvaluateAction(Skills firstAction, CraftState craft, StepState initialStep)
+    {
+        double totalScore = 0;
+
+        for (var trial = 0; trial < RolloutCount; ++trial)
+        {
+            var solver = (ExpertSolver)_baseline.Clone();
+            var step = initialStep with { };
+
+            var (firstResult, nextStep) = Simulator.Execute(
+                craft, step, firstAction, RandomRoll(), RandomRoll());
+
+            if (firstResult == Simulator.ExecuteResult.CantUse)
+            {
+                totalScore -= 100_000;
+                continue;
+            }
+
+            step = nextStep;
+            var rolloutCount = 0;
+
+            while (Simulator.Status(craft, step) == Simulator.CraftStatus.InProgress
+                   && rolloutCount++ < MaxRolloutSteps)
+            {
+                var recommendation = solver.Solve(craft, step);
+                if (recommendation.Action == Skills.None)
+                    break;
+
+                var (result, next) = Simulator.Execute(
+                    craft, step, recommendation.Action, RandomRoll(), RandomRoll());
+
+                if (result == Simulator.ExecuteResult.CantUse)
+                    break;
+
+                step = next;
+            }
+
+            var completed = step.Progress >= craft.CraftProgress;
+            var progressRatio = craft.CraftProgress > 0
+                ? Math.Clamp((double)step.Progress / craft.CraftProgress, 0, 1)
+                : 0;
+            var qualityRatio = craft.CraftQualityMax > 0
+                ? Math.Clamp((double)step.Quality / craft.CraftQualityMax, 0, 1)
+                : 0;
+
+            // A completed craft is worth substantially more than any quality gain.
+            // Quality is only a secondary objective after completion is accounted for.
+            totalScore += completed ? 100_000 : 0;
+            totalScore += completed ? qualityRatio * 1_000 : progressRatio * 1_000;
+
+            if (craft.CraftRequiredQuality > 0 && completed && step.Quality >= craft.CraftRequiredQuality)
+                totalScore += 250;
+        }
+
+        return totalScore / RolloutCount;
+    }
+
+    private static float RandomRoll() => (float)Random.Shared.NextDouble();
+}
