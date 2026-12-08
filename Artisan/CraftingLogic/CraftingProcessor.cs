@@ -41,6 +41,7 @@ public static class CraftingProcessor
         SolverDefinitions.Add(new StandardSolverDefinition());
         SolverDefinitions.Add(new ProgressOnlySolverDefinition());
         SolverDefinitions.Add(new ExpertSolverDefinition());
+        SolverDefinitions.Add(new ExpertProbabilitySolverDefinition());
         SolverDefinitions.Add(new MacroSolverDefinition());
         SolverDefinitions.Add(new RaphaelSolverDefintion());
 
