@@ -67,9 +67,12 @@ public sealed class ExpertProbabilitySolver : Solver
             return _baseline.Solve(craft, step);
 
         var baselineRecommendation = _baseline.Solve(craft, step);
-        if (baselineRecommendation.Action == Skills.None)
+        if (baselineRecommendation.Action == Skills.None
+            || !Array.Exists(SynthesisCandidates, action => action == baselineRecommendation.Action))
             return baselineRecommendation;
 
+        // Only optimize when the baseline is already choosing a progress action.
+        // Do not replace openers, buffs, repairs, or quality-building decisions with synthesis.
         var candidates = new List<Skills> { baselineRecommendation.Action };
         foreach (var action in SynthesisCandidates)
         {
