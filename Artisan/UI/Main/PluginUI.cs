@@ -83,7 +83,7 @@ namespace Artisan.UI
 #if DEBUG
             yield return (OpenWindow.Debug, FontAwesomeIcon.Bug, CommonStrings.DEBUG);
 #else
-            if (GenericHelpers.IsKeyPressed(Keys.LControlKey) && GenericHelpers.IsKeyPressed(Keys.LShiftKey))
+            if (GenericHelpers.IsKeyPressed(ECommons.WindowsFormsReflector.Keys.LControlKey) && GenericHelpers.IsKeyPressed(ECommons.WindowsFormsReflector.Keys.LShiftKey))
                 yield return (OpenWindow.Debug, FontAwesomeIcon.Bug, CommonStrings.DEBUG);
 #endif
         }
