@@ -1241,7 +1241,7 @@ public class ExpertSolver : Solver
             return Skills.PrudentSynthesis;
 
         // we're out of cp, use rapids if we have some dura left
-        if (Simulator.GetDurabilityCost(step, Skills.RapidSynthesis) < step.Durability && CU(craft, step, Skills.RapidSynthesis))
+        if (cfg.RapidSynthYoloAllowed && Simulator.GetDurabilityCost(step, Skills.RapidSynthesis) < step.Durability && CU(craft, step, Skills.RapidSynthesis))
             return Skills.RapidSynthesis;
 
         // and we're out of dura - finish craft with basic if it's ok, otherwise try rapid
