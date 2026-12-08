@@ -1217,9 +1217,15 @@ public class ExpertSolver : Solver
             return Skills.Veneration; // we'll use intensive next...
         }
 
-        // TODO: prioritize rapid during centered?..
-        //if (step.Condition is Condition.Centered && step.Durability > Simulator.GetDurabilityCost(step, Skills.RapidSynthesis))
-        //    return Skills.RapidSynthesis; // use centered condition
+        // Centered Rapid Synthesis is a 75% progress action. It is safe to try here only
+        // when a failed attempt still leaves enough durability and CP for guaranteed Careful Synthesis.
+        // This preserves craft-completion reliability while taking advantage of the increased success rate.
+        if (cfg.RapidSynthYoloAllowed && step.Condition == Condition.Centered &&
+            CU(craft, step, Skills.RapidSynthesis) &&
+            step.Durability >= Simulator.GetDurabilityCost(step, Skills.RapidSynthesis) + Simulator.GetDurabilityCost(step, Skills.CarefulSynthesis) &&
+            step.RemainingCP >= Simulator.GetCPCost(step, Skills.CarefulSynthesis) &&
+            Simulator.CalculateProgress(craft, step, Skills.CarefulSynthesis) >= remainingProgress)
+            return Skills.RapidSynthesis;
 
         // best possible use of malleable is hs+intensive - but only bother if careful won't suffice
         if (step.Condition == Condition.Malleable && CanUseSynthForFinisher(craft, step, Skills.IntensiveSynthesis) && (step.HeartAndSoulAvailable || step.HeartAndSoulActive) && step.Progress + Simulator.CalculateProgress(craft, step, step.RemainingCP >= Skills.CarefulSynthesis.StandardCPCost() ? Skills.CarefulSynthesis : Skills.BasicSynthesis) < craft.CraftProgress)
