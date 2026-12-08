@@ -179,7 +179,7 @@ public class RecipeConfig
 
     public bool SolverIsRaph => CurrentSolverType == typeof(RaphaelSolverDefintion).FullName!;
     public bool SolverIsStandard => CurrentSolverType == typeof(StandardSolverDefinition).FullName!;
-    public bool SolverIsExpert => CurrentSolverType == typeof(ExpertSolverDefinition).FullName!;
+    public bool SolverIsExpert => CurrentSolverType == typeof(ExpertSolverDefinition).FullName! || CurrentSolverType == typeof(ExpertProbabilitySolverDefinition).FullName!;
 
     public bool Draw(uint recipeId, bool compactLayout = false)
     {
@@ -570,7 +570,7 @@ public class RecipeConfig
             var solverHint = Simulator.SimulatorResult(recipe, config, craft, out var hintColor);
             var solver = CraftingProcessor.GetSolverForRecipe(config, craft);
 
-            if (solver.Def is not ExpertSolverDefinition)
+            if (solver.Def is not ExpertSolverDefinition && solver.Def is not ExpertProbabilitySolverDefinition)
             {
                 if (craft.MissionHasMaterialMiracle && solver.Def is StandardSolverDefinition && P.Config.StandardMMUses > 0)
                     CentredOrWrapped(null, SolversStrings.MaterialMiracleWillGiveInconsistentSimulator);
