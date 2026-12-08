@@ -36,7 +36,8 @@ public sealed class ExpertProbabilitySolverDefinition : ISolverDefinition
 /// </summary>
 public sealed class ExpertProbabilitySolver : Solver
 {
-    private const int RolloutCount = 16;
+    private const int RolloutCount = 200;
+    private const double RequiredConfidenceZScore = 2.576; // conservative 99% confidence threshold
     private const int MaxRolloutSteps = 100;
 
     private static readonly Skills[] SynthesisCandidates =
@@ -76,7 +77,13 @@ public sealed class ExpertProbabilitySolver : Solver
         var candidates = new List<Skills> { baselineRecommendation.Action };
         foreach (var action in SynthesisCandidates)
         {
-            if (action == Skills.RapidSynthesis && !_baseline.ActiveProfile.Settings.RapidSynthYoloAllowed)
+            // The profile option is intended to prevent risky Rapid Synthesis as a finisher.
+            // It should not suppress a non-finishing Rapid Synthesis alternative.
+            var rapidWouldFinish = action == Skills.RapidSynthesis
+                && step.Progress + Simulator.CalculateProgress(craft, step, action) >= craft.CraftProgress;
+            if (action == Skills.RapidSynthesis
+                && rapidWouldFinish
+                && !_baseline.ActiveProfile.Settings.RapidSynthYoloAllowed)
                 continue;
 
             if (action != baselineRecommendation.Action && Simulator.CanUseAction(craft, step, action))
@@ -86,17 +93,23 @@ public sealed class ExpertProbabilitySolver : Solver
         if (candidates.Count == 1)
             return baselineRecommendation;
 
+        var baselineScores = EvaluateActionTrials(baselineRecommendation.Action, craft, step);
         var bestAction = baselineRecommendation.Action;
-        var bestScore = EvaluateAction(bestAction, craft, step);
+        var bestMeanScore = Mean(baselineScores);
 
-        // Keep the baseline on ties. This prevents sampling noise from needlessly
-        // replacing a decision the original solver already considers appropriate.
+        // Compare paired outcomes from identical random streams. A candidate replaces
+        // the baseline only when its 99% confidence lower bound is above zero.
+        // This avoids switching on a small, noisy sample advantage.
         for (var i = 1; i < candidates.Count; ++i)
         {
-            var score = EvaluateAction(candidates[i], craft, step);
-            if (score > bestScore + 0.001)
+            var candidateScores = EvaluateActionTrials(candidates[i], craft, step);
+            var (meanDifference, standardError) = PairedDifference(baselineScores, candidateScores);
+            var candidateMeanScore = Mean(candidateScores);
+
+            if (meanDifference - RequiredConfidenceZScore * standardError > 0
+                && candidateMeanScore > bestMeanScore)
             {
-                bestScore = score;
+                bestMeanScore = candidateMeanScore;
                 bestAction = candidates[i];
             }
         }
@@ -106,9 +119,9 @@ public sealed class ExpertProbabilitySolver : Solver
             : new(bestAction, $"확률업 평가: 기존 추천 {baselineRecommendation.Action.NameOfAction()} 대신 선택");
     }
 
-    private double EvaluateAction(Skills firstAction, CraftState craft, StepState initialStep)
+    private double[] EvaluateActionTrials(Skills firstAction, CraftState craft, StepState initialStep)
     {
-        double totalScore = 0;
+        var scores = new double[RolloutCount];
 
         for (var trial = 0; trial < RolloutCount; ++trial)
         {
@@ -116,7 +129,7 @@ public sealed class ExpertProbabilitySolver : Solver
             var step = initialStep with { };
 
             // Use the same random stream for every candidate at this exact craft
-            // state. Common random numbers make action comparisons less noisy.
+            // state. Common random numbers make paired comparisons less noisy.
             var random = new Random(CreateTrialSeed(initialStep, trial));
 
             var (firstResult, nextStep) = Simulator.Execute(
@@ -124,7 +137,7 @@ public sealed class ExpertProbabilitySolver : Solver
 
             if (firstResult == Simulator.ExecuteResult.CantUse)
             {
-                totalScore -= 100_000;
+                scores[trial] = 0;
                 continue;
             }
 
@@ -148,34 +161,63 @@ public sealed class ExpertProbabilitySolver : Solver
             }
 
             var status = Simulator.Status(craft, step);
-            var simulatorSucceeded = status is Simulator.CraftStatus.SucceededQ1
+            var completed = status is Simulator.CraftStatus.SucceededQ1
                 or Simulator.CraftStatus.SucceededQ2
                 or Simulator.CraftStatus.SucceededQ3
                 or Simulator.CraftStatus.SucceededMaxQuality
                 or Simulator.CraftStatus.SucceededSomeQuality
                 or Simulator.CraftStatus.SucceededNoQualityReq
                 or Simulator.CraftStatus.SucceededMetQualityReq;
-            var completed = simulatorSucceeded
-                && (craft.CraftRequiredQuality <= 0 || step.Quality >= craft.CraftRequiredQuality);
 
-            var progressRatio = craft.CraftProgress > 0
-                ? Math.Clamp((double)step.Progress / craft.CraftProgress, 0, 1)
-                : 0;
-            var qualityRatio = craft.CraftQualityMax > 0
-                ? Math.Clamp((double)step.Quality / craft.CraftQualityMax, 0, 1)
-                : 0;
+            if (!completed || (craft.CraftRequiredQuality > 0 && step.Quality < craft.CraftRequiredQuality))
+            {
+                scores[trial] = 0;
+                continue;
+            }
 
-            // Count only Simulator-recognized successful outcomes as completed.
-            // Reaching the progress target while missing an expert/collectible
-            // minimum-quality requirement is still a failed craft.
-            totalScore += completed ? 100_000 : 0;
-            totalScore += completed ? qualityRatio * 1_000 : progressRatio * 1_000;
+            // Completion remains the primary objective. Once completed, reward the
+            // actual expert quality breakpoint reached rather than raw quality ratio.
+            var qualityTierScore = status switch
+            {
+                Simulator.CraftStatus.SucceededQ1 => 5_000,
+                Simulator.CraftStatus.SucceededQ2 => 10_000,
+                Simulator.CraftStatus.SucceededQ3 => 15_000,
+                Simulator.CraftStatus.SucceededMaxQuality => 20_000,
+                Simulator.CraftStatus.SucceededMetQualityReq => 20_000,
+                Simulator.CraftStatus.SucceededSomeQuality => craft.CraftQualityMax > 0
+                    ? (int)(Math.Clamp((double)step.Quality / craft.CraftQualityMax, 0, 1) * 20_000)
+                    : 0,
+                _ => 0
+            };
 
-            if (craft.CraftRequiredQuality > 0 && completed && step.Quality >= craft.CraftRequiredQuality)
-                totalScore += 250;
+            scores[trial] = 100_000 + qualityTierScore;
         }
 
-        return totalScore / RolloutCount;
+        return scores;
+    }
+
+    private static double Mean(double[] values)
+    {
+        double total = 0;
+        foreach (var value in values)
+            total += value;
+        return total / values.Length;
+    }
+
+    private static (double MeanDifference, double StandardError) PairedDifference(double[] baseline, double[] candidate)
+    {
+        double total = 0;
+        double totalSquared = 0;
+        for (var i = 0; i < baseline.Length; ++i)
+        {
+            var difference = candidate[i] - baseline[i];
+            total += difference;
+            totalSquared += difference * difference;
+        }
+
+        var mean = total / baseline.Length;
+        var variance = Math.Max(0, (totalSquared - baseline.Length * mean * mean) / (baseline.Length - 1));
+        return (mean, Math.Sqrt(variance / baseline.Length));
     }
 
     private static int CreateTrialSeed(StepState step, int trial)
