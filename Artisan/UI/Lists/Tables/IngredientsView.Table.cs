@@ -80,9 +80,10 @@ namespace Artisan.UI.Tables
         private static Cover CoverOf(Ingredient item, int have, int retainer, int craftable)
         {
             var saved = item.OriginList.SkipIfEnough && item.OriginList.SkipLiteral ? 0 : item.AmountUsedForSubcrafts;
-            return have >= item.Required - saved ? Cover.Inventory
-                : retainer + have >= item.Required ? Cover.Retainers
-                : item.CanBeCrafted && retainer + have + craftable >= item.Required ? Cover.Craftable
+            var needed = Math.Max(0, item.Required - saved);
+            return have >= needed ? Cover.Inventory
+                : retainer + have >= needed ? Cover.Retainers
+                : item.CanBeCrafted && retainer + have + craftable >= needed ? Cover.Craftable
                 : Cover.Missing;
         }
 
