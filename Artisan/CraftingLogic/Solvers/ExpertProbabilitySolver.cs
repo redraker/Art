@@ -140,7 +140,15 @@ public sealed class ExpertProbabilitySolver : Solver
                 step = next;
             }
 
-            var completed = step.Progress >= craft.CraftProgress;
+            var status = Simulator.Status(craft, step);
+            var completed = status is Simulator.CraftStatus.SucceededQ1
+                or Simulator.CraftStatus.SucceededQ2
+                or Simulator.CraftStatus.SucceededQ3
+                or Simulator.CraftStatus.SucceededMaxQuality
+                or Simulator.CraftStatus.SucceededSomeQuality
+                or Simulator.CraftStatus.SucceededNoQualityReq
+                or Simulator.CraftStatus.SucceededMetQualityReq;
+
             var progressRatio = craft.CraftProgress > 0
                 ? Math.Clamp((double)step.Progress / craft.CraftProgress, 0, 1)
                 : 0;
@@ -148,8 +156,9 @@ public sealed class ExpertProbabilitySolver : Solver
                 ? Math.Clamp((double)step.Quality / craft.CraftQualityMax, 0, 1)
                 : 0;
 
-            // A completed craft is worth substantially more than any quality gain.
-            // Quality is only a secondary objective after completion is accounted for.
+            // Count only Simulator-recognized successful outcomes as completed.
+            // Reaching the progress target while missing an expert/collectible
+            // minimum-quality requirement is still a failed craft.
             totalScore += completed ? 100_000 : 0;
             totalScore += completed ? qualityRatio * 1_000 : progressRatio * 1_000;
 
