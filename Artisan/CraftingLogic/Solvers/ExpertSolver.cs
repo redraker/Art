@@ -2,6 +2,7 @@
 using Artisan.RawInformation;
 using Artisan.RawInformation.Character;
 using System.Collections.Generic;
+using ECommons;
 using static Artisan.CraftingLogic.Solvers.ExpertSolverProfiles;
 using static Artisan.CraftingLogic.Solvers.ExpertSolverSettings;
 
@@ -15,14 +16,19 @@ public class ExpertSolverDefinition : ISolverDefinition
     public IEnumerable<ISolverDefinition.Desc> Flavours(CraftState craft)
     {
         if (craft.CraftExpert)
-            yield return new(this, 0, 0, SolversStrings.ExpertRecipeSolver, craft.StatLevel < 90 ? "Requires Level 90" : !craft.UnlockedManipulation ? "You need to unlock Manipulation" : "");
+        {
+            var unsupported = craft.StatLevel < 90 ? "Requires Level 90" : !craft.UnlockedManipulation ? "You need to unlock Manipulation" : "";
+            yield return new(this, 0, 0, SolversStrings.ExpertRecipeSolver, unsupported);
+            yield return new(this, 1, 0, SolversStrings.ExpertRecipeSolver + " (안정형)", unsupported);
+        }
     }
 
-    public Solver Create(CraftState craft, int flavour) => new ExpertSolver();
+    public Solver Create(CraftState craft, int flavour) => new ExpertSolver(flavour == 1);
 
     public IEnumerable<ISolverDefinition.Desc> Flavours()
     {
         yield return new(this, 0, 0, SolversStrings.ExpertRecipeSolver);
+        yield return new(this, 1, 0, SolversStrings.ExpertRecipeSolver + " (안정형)");
     }
 }
 
@@ -74,10 +80,34 @@ public class ExpertSolver : Solver
     const int mmDuraRestored = 30;
 
     public ExpertProfile ActiveProfile = new();
+    private readonly bool _highReliabilityMode;
+
+    public ExpertSolver(bool highReliabilityMode = false)
+    {
+        _highReliabilityMode = highReliabilityMode;
+    }
 
     public override void SetActiveProfile(ExpertProfile activeProfile)
     {
-        ActiveProfile = activeProfile;
+        if (!_highReliabilityMode)
+        {
+            ActiveProfile = activeProfile;
+            return;
+        }
+
+        // Keep the selected profile and its recipe-specific overrides intact while
+        // applying the no-gamble policy only to this solver instance.
+        ActiveProfile = new ExpertProfile
+        {
+            ID = activeProfile.ID,
+            Name = activeProfile.Name,
+            Settings = activeProfile.Settings.JSONClone(),
+            PerRecipeMaxSteadyUses = activeProfile.PerRecipeMaxSteadyUses,
+            PerRecipeMaxMaterialMiracleUses = activeProfile.PerRecipeMaxMaterialMiracleUses,
+            PerRecipeMinimumStepsBeforeMiracle = activeProfile.PerRecipeMinimumStepsBeforeMiracle,
+            PerRecipeUseMMWhen = activeProfile.PerRecipeUseMMWhen
+        };
+        ActiveProfile.Settings.RapidSynthYoloAllowed = false;
     }
 
     public override Recommendation Solve(CraftState craft, StepState step) => SolveNextStep(ActiveProfile, craft, step);
