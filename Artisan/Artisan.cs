@@ -44,6 +44,7 @@ public unsafe class Artisan : IDalamudPlugin
     internal NativeCraftAll? NCA;
     internal NativeListButtons? NLB;
     internal NativeActionHighlight? ActionHighlights;
+    internal NativeCrystalHighlight? CrystalHighlights;
     internal PremadeLists PremadeLists;
     internal AutoRetainerIPC? AutoRetainerIPC;
 
@@ -56,6 +57,10 @@ public unsafe class Artisan : IDalamudPlugin
         P = this;
 
         LuminaSheets.Init();
+        Vendors.Warm();
+        MonsterDrops.Warm();
+        Desynthesis.Warm();
+        OtherSources.Warm();
         P.Config = Configuration.Load();
         Localization.Init();
 
@@ -108,12 +113,14 @@ public unsafe class Artisan : IDalamudPlugin
         }
         IPC.IPC.Init();
         Feesh.Init();
+        Knightshopper.Init();
         VNavmesh.Init();
         RetainerInfo.Init();
         CraftingListContextMenu.Init();
         UniversalsisClient = new();
 
         EnduranceCraftWatcher.Setup();
+        QuickSynthTiming.Setup();
         ws.AddWindow(RecipeWindowUI.Create());
         ws.AddWindow(RecipeWindowUI.AddCraftMenuWindow());
         ws.AddWindow(RecipeWindowUI.AddCosmicCraftMenuWindow());
@@ -121,6 +128,11 @@ public unsafe class Artisan : IDalamudPlugin
         ws.AddWindow(new ListPreflightWindow());
         ws.AddWindow(new BellPromptWindow());
         ws.AddWindow(new PatchNotesWindow());
+        ws.AddWindow(new VendorWindow());
+        UI.Fonts.Init();
+        ws.AddWindow(new MonsterWindow());
+        ws.AddWindow(new DesynthWindow());
+        ws.AddWindow(new SourcesWindow());
         ws.AddWindow(new QuestHelper());
         cw = new();
         ws.AddWindow(cw);
@@ -131,15 +143,16 @@ public unsafe class Artisan : IDalamudPlugin
         Svc.Condition.ConditionChange += Condition_ConditionChange;
 
         PluginUi.OpenWindow = OpenWindow.Main;  
-        Svc.Framework.RunOnFrameworkThread(() => { NCA = new(); NLB = new(); ActionHighlights = new(); });
+        Svc.Framework.RunOnFrameworkThread(() => { NCA = new(); NLB = new(); ActionHighlights = new(); CrystalHighlights = new(); });
         ConvertCraftingLists();
     }
 
     private void OnLogout(int type, int code)
     {
+        P.Config.FlushSaves();
         Endurance.ToggleEndurance(false);
         CraftingListUI.Processing = false;
-        RaphaelCache.CurrentCache = [];
+        RaphaelCache.Clear();
         Crafting.CurState = Crafting.State.InvalidState;
 
         Svc.Log.Debug($"Cleared out states due to logging in/out. Type: {type}, Code: {code}");
@@ -215,6 +228,8 @@ public unsafe class Artisan : IDalamudPlugin
 
     private void OnFrameworkUpdate(IFramework framework)
     {
+        P.Config.UpdateSaving();
+
         if (!Svc.ClientState.IsLoggedIn)
         {
             Endurance.ToggleEndurance(false);
@@ -250,6 +265,7 @@ public unsafe class Artisan : IDalamudPlugin
 
     public void Dispose()
     {
+        Config?.FlushSaves();
         PluginUi.Dispose();
         Localization.Dispose();
         UI.AccentLogo.Dispose();
@@ -261,12 +277,14 @@ public unsafe class Artisan : IDalamudPlugin
         Svc.PluginInterface.UiBuilder.OpenMainUi -= DrawConfigUI;
         cw?.Dispose();
         ri?.Dispose();
+        UI.Fonts.Dispose();
         ws?.RemoveAllWindows();
         ws = null!;
 
         AutoRetainerIPC?.Dispose();
 
         EnduranceCraftWatcher.Dispose();
+        QuickSynthTiming.Dispose();
         PreCrafting.Dispose();
         CraftingProcessor.Dispose();
         Crafting.Dispose();
@@ -285,6 +303,7 @@ public unsafe class Artisan : IDalamudPlugin
         RetainerInfo.Dispose();
         IPC.IPC.Dispose();
         Feesh.Dispose();
+        Knightshopper.Dispose();
         BellPromptWindow.Cancel();
         ListPreflightWindow.StopWatchingRestock();
 
@@ -293,6 +312,8 @@ public unsafe class Artisan : IDalamudPlugin
         NLB?.Dispose();
         ActionHighlights?.Dispose();
         ActionHighlights = null;
+        CrystalHighlights?.Dispose();
+        CrystalHighlights = null;
         KamiToolKitLibrary.Dispose();
         P = null!;
     }
@@ -426,7 +447,7 @@ public unsafe class Artisan : IDalamudPlugin
                     }
                     if (Endurance.Enable)
                     {
-                        Endurance.ToggleEndurance(false);
+                        Endurance.StopByPlayer();
                         return;
                     }
                 }
@@ -441,7 +462,7 @@ public unsafe class Artisan : IDalamudPlugin
             "settings" => OpenWindow.Main,
             "macros" => OpenWindow.Macro,
             "builder" => OpenWindow.SpecialList,
-            "workshop" => OpenWindow.FCWorkshop,
+            "workshop" or "workshops" => OpenWindow.FCWorkshop,
             "sim" => OpenWindow.Simulator,
             _ => PluginUi.OpenWindow
         };

@@ -50,7 +50,7 @@ public sealed class ExpertProbabilitySolver : Solver
         Skills.BasicSynthesis
     ];
 
-    private ExpertSolver _baseline = new();
+    private ExpertSolver _baseline = new() { Lookahead = false };
 
     public override void SetActiveProfile(ExpertSolverProfiles.ExpertProfile activeProfile)
         => _baseline.SetActiveProfile(activeProfile);

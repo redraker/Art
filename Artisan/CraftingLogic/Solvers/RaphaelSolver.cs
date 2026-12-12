@@ -131,7 +131,8 @@ namespace Artisan.CraftingLogic.Solvers
                         catch (Exception ex) { ex.Log(); }
                         finally
                         {
-                            if (Tasks.TryRemove(key, out var t) && t.FromStartCraft && Crafting.CurState is Crafting.State.WaitStart)
+                            // Only this build's own entry: a new build for the same key may have replaced it since
+                            if (Tasks.TryRemove(new KeyValuePair<RaphaelOptions, RaphaelTaskInfo>(key, info)) && info.FromStartCraft && Crafting.CurState is Crafting.State.WaitStart)
                             {
                                 DuoLog.Error(SolversStrings.RaphaelHasTimedOutOrCancelledBefore);
                                 Crafting.CurState = Crafting.State.InvalidState;
@@ -216,12 +217,14 @@ namespace Artisan.CraftingLogic.Solvers
                 }
                 finally
                 {
+                    // The config and game state belong to the game thread
                     if (info.Succeeded)
-                    {
-                        AutoSwitch(craft, key);
-                        P.Config.Save();
-                    }
-                    Tasks.TryRemove(key, out _);
+                        Svc.Framework.RunOnFrameworkThread(() =>
+                        {
+                            AutoSwitch(craft, key);
+                            P.Config.Save();
+                        });
+                    Tasks.TryRemove(new KeyValuePair<RaphaelOptions, RaphaelTaskInfo>(key, info));
                 }
             }, cts.Token);
 
@@ -282,19 +285,19 @@ namespace Artisan.CraftingLogic.Solvers
                         {
                             if (c.StatLevel < 7)
                             {
-                                Svc.Log.Debug($"Skipping {c.Recipe.RowId} ({c.Recipe.ItemResult.Value.Name}) - Raphael solver not unlocked");
+                                Svc.Log.Debug($"Skipping {c.Recipe.RowId} ({c.Recipe.ItemResult.Localized().Name}) - Raphael solver not unlocked");
                                 continue;
                             }
                             if (autoSwitchOk(c.Recipe.RowId))
                             {
-                                //Svc.Log.Information($"Switching {c.Recipe.RowId} ({c.Recipe.ItemResult.Value.Name}) to Raphael solver");
+                                //Svc.Log.Information($"Switching {c.Recipe.RowId} ({c.Recipe.ItemResult.Localized().Name}) to Raphael solver");
                                 var switchConfig = P.Config.RecipeConfigs.GetValueOrDefault(c.Recipe.RowId) ?? new();
                                 switchConfig.SolverType = opt.Def.GetType().FullName!;
                                 switchConfig.SolverFlavour = opt.Flavour;
                                 P.Config.RecipeConfigs[c.Recipe.RowId] = switchConfig;
                             }
                             else
-                                Svc.Log.Information($"Skipping {c.Recipe.RowId} ({c.Recipe.ItemResult.Value.Name}) because it already has a macro assigned");
+                                Svc.Log.Information($"Skipping {c.Recipe.RowId} ({c.Recipe.ItemResult.Localized().Name}) because it already has a macro assigned");
                         }
                     }
                 }
@@ -475,8 +478,9 @@ namespace Artisan.CraftingLogic.Solvers
                     {
                         if (ImGui.Button(CommonStrings.CancelRaphaelGeneration, new Vector2(ImGui.GetContentRegionAvail().X, 25f.Scale())))
                         {
-                            Tasks.TryRemove(opts, out var task);
-                            task.Cancellation.Cancel();
+                            // It may have finished, and taken itself off, since this frame began
+                            if (Tasks.TryRemove(opts, out var task))
+                                task.Cancellation.Cancel();
                         }
                     }
                 }
@@ -540,6 +544,8 @@ namespace Artisan.CraftingLogic.Solvers
 
             // either load the current cache or, if missing, try to convert a v5 cache
             var v6cache = LoadRaphaelCacheFromFile(config);
+            if (Player.Available)
+                _cacheOwner = Player.CID;
             if (!v6cache.IsEmpty)
             {
                 Svc.Log.Info($"Loaded existing Raphael cache from file ({v6cache.Keys.Count} entries)");
@@ -580,27 +586,50 @@ namespace Artisan.CraftingLogic.Solvers
             return [];
         }
 
-        public static void WriteRaphaelCache(Configuration config)
+        private static ulong _cacheOwner; // the character whose cache was last loaded
+        private static (string Path, string Json) _lastWritten;
+
+        public static void Clear()
+        {
+            CurrentCache = [];
+            _cacheOwner = 0;
+        }
+
+        /// <summary>Copies the cache, giving back what writes the copy to file, on any thread. Null if there's nothing to write.</summary>
+        public static Action? PrepareWrite(Configuration config)
         {
             if (!Player.Available)
-                return;
+                return null;
+            // Empty because this character's hasn't been loaded yet, so it mustn't replace their file
+            if (CurrentCache.IsEmpty && _cacheOwner != Player.CID)
+                return null;
 
             var root = Path.Combine(config.ConfigDirectory.FullName, Player.CID.ToString());
-            var file = new FileInfo(Path.Combine(root, RaphaelFileName));
+            var cache = new ConcurrentDictionary<RaphaelOptions, Macro>(CurrentCache.Select(x => new KeyValuePair<RaphaelOptions, Macro>(x.Key, x.Value.Copy())));
+            return () => Write(root, cache);
+        }
+
+        private static void Write(string root, ConcurrentDictionary<RaphaelOptions, Macro> cache)
+        {
+            var path = Path.Combine(root, RaphaelFileName);
             try
             {
-                var stringCache = ConvertToStringCache(CurrentCache);
-                var json = JObject.FromObject(stringCache).ToString();
-                if (!Path.Exists(root))
-                    Directory.CreateDirectory(root);
+                var json = JObject.FromObject(ConvertToStringCache(cache)).ToString(Newtonsoft.Json.Formatting.None);
+                if (_lastWritten == (path, json))
+                    return;
 
-                File.WriteAllText(file.FullName, json);
+                Directory.CreateDirectory(root);
+                // Swapped in whole, so the game closing partway through can't leave half a file
+                File.WriteAllText(path + ".tmp", json);
+                File.Move(path + ".tmp", path, true);
+                _lastWritten = (path, json);
             }
             catch (Exception e)
             {
-                Svc.Log.Error($"Error saving raphael cache file \"{file.FullName}\":\n{e}");
+                Svc.Log.Error($"Error saving raphael cache file \"{path}\":\n{e}");
             }
         }
+
         public static void ConvertV5ToV6(Configuration config)
         {
             ConcurrentDictionary<RaphaelOptions, MacroSolverSettings.Macro> v6Cache = [];
@@ -787,6 +816,7 @@ namespace Artisan.CraftingLogic.Solvers
                 SettingsSearch.Row(SolversStrings.MacroGenerationTimeoutMinutes);
                 changed |= ImGui.SliderInt(SolversStrings.MacroGenerationTimeoutMinutes, ref TimeOutMins, 1, 15);
                 ImGuiComponents.HelpMarker(SolversStrings.IfASolutionTakesLongerThanThis);
+                ImGui.PopItemWidth();
 
                 ImGui.Unindent();
                 ImGui.Dummy(new Vector2(0, 2f));
@@ -912,6 +942,6 @@ namespace Artisan.CraftingLogic.Solvers
         public RaphaelSolutionConfig SolutionConfig = new();
 
         public override int GetHashCode() => RaphaelCache.GetKeyForLookups(this).GetHashCode();
-        public override bool Equals(object? obj) => obj != null && obj.GetHashCode() == this.GetHashCode();
+        public override bool Equals(object? obj) => obj is RaphaelOptions other && RaphaelCache.GetKeyForLookups(other) == RaphaelCache.GetKeyForLookups(this);
     }
 }

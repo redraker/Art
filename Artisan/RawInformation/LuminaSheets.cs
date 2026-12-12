@@ -23,6 +23,8 @@ namespace Artisan.RawInformation
         public static ILookup<uint, GatheringPointBase>? GatheringPointBasesByGatheringItem;
         public static Dictionary<uint, GatheringPoint>? GatheringPointByBase;
         public static HashSet<uint>? FishingSpotItemIds;
+        /// <summary>The zone of the first fishing spot found for each fish; fish only caught where there's no zone (ocean fishing) are left out.</summary>
+        public static Dictionary<uint, TerritoryType>? FishingZoneByItem;
         public static HashSet<uint>? RetainerVentureItemIds;
         public static Dictionary<uint, GatheringItem>? GatheringItemSheet;
         public static Dictionary<uint, SpearfishingItem>? SpearfishingItemSheet;
@@ -45,7 +47,7 @@ namespace Artisan.RawInformation
         public static Dictionary<uint, CompanyCraftSequence>? WorkshopSequenceSheet;
         public static Dictionary<uint, CompanyCraftSupplyItem>? WorkshopSupplyItemSheet;
 
-        /// <summary>Language the cached sheets were loaded in. Follows Artisan's language where the game client has that language.</summary>
+        /// <summary>Language the cached sheets were loaded in. See <see cref="Configuration.GameLanguage"/>.</summary>
         public static ClientLanguage Language => language ?? Svc.ClientState.ClientLanguage;
         private static ClientLanguage? language;
 
@@ -69,11 +71,11 @@ namespace Artisan.RawInformation
            .Where(x => x.ItemResult.RowId > 0)
                 .DistinctBy(x => x.RowId)
                 .OrderBy(x => x.RecipeLevelTable.Value.ClassJobLevel)
-                .ThenBy(x => x.ItemResult.Value.Name.ToDalamudString().ToString())
+                .ThenBy(x => x.ItemResult.Localized().Name.ToDalamudString().ToString())
                 .ToDictionary(x => x.RowId, x => x);
             
             recipeLookup = RecipeSheet.Values
-                .ToLookup(x => x.ItemResult.Value.Name.ToDalamudString().ToString());
+                .ToLookup(x => x.ItemResult.Localized().Name.ToDalamudString().ToString());
 
             GatheringItemSheet = Sheet<GatheringItem>()?
                 .Where(x => x.GatheringItemLevel.Value.GatheringItemLevel > 0)
@@ -173,6 +175,31 @@ namespace Artisan.RawInformation
                 .SelectMany(x => x.Item.Select(y => y.RowId))
                 .ToHashSet();
 
+            FishingZoneByItem = new();
+            foreach (var spot in LuminaSheets.Sheet<FishingSpot>())
+            {
+                if (!spot.TerritoryType.IsValid || spot.TerritoryType.Value.PlaceName.RowId == 0)
+                    continue;
+                foreach (var fish in spot.Item)
+                    if (fish.RowId > 0)
+                        FishingZoneByItem.TryAdd(fish.RowId, spot.TerritoryType.Value);
+            }
+
+            // Spearfishing has its own sheet of fish. Its spots are notebook entries, each with a zone and a
+            // gathering point whose items are rows of that sheet
+            var spearfish = LuminaSheets.Sheet<SpearfishingItem>();
+            foreach (var spear in spearfish)
+                if (spear.Item.RowId != 0)
+                    FishingSpotItemIds.Add(spear.Item.RowId);
+            foreach (var spot in LuminaSheets.Sheet<SpearfishingNotebook>())
+            {
+                if (!spot.TerritoryType.IsValid || spot.TerritoryType.Value.PlaceName.RowId == 0 || !spot.GatheringPointBase.IsValid)
+                    continue;
+                foreach (var entry in spot.GatheringPointBase.Value.Item)
+                    if (entry.RowId != 0 && spearfish.TryGetRow(entry.RowId, out var spear) && spear.Item.RowId != 0)
+                        FishingZoneByItem.TryAdd(spear.Item.RowId, spot.TerritoryType.Value);
+            }
+
             RetainerVentureItemIds = LuminaSheets.Sheet<RetainerTaskNormal>()
                 .Where(x => x.GatheringLog.RowId == 0 && x.FishingLog.RowId == 0)
                 .Select(x => x.Item.RowId)
@@ -191,6 +218,14 @@ namespace Artisan.RawInformation
 
     public static class SheetExtensions
     {
+        /// <summary>
+        /// The row a link points to, in <see cref="LuminaSheets.Language"/>. Use this rather than the link's own Value
+        /// for anything displayed: sheets with no text of their own (recipes, zones, maps, workshop projects) have no
+        /// language, so a link from one of them always gives the game client's language instead.
+        /// </summary>
+        public static T Localized<T>(this RowRef<T> link) where T : struct, IExcelRow<T>
+            => LuminaSheets.Sheet<T>().TryGetRow(link.RowId, out var row) ? row : link.Value;
+
         public static string NameOfAction(this Skills skill, bool raphParseEn = false)
             => skill.NameOfAction(raphParseEn ? ClientLanguage.English : LuminaSheets.Language);
 
@@ -248,7 +283,7 @@ namespace Artisan.RawInformation
             if (!LuminaSheets.RecipeSheet.ContainsKey(id))
                 return "";
 
-            return LuminaSheets.RecipeSheet[id].ItemResult.Value.Name.ToDalamudString().ToString();
+            return LuminaSheets.RecipeSheet[id].ItemResult.Localized().Name.ToDalamudString().ToString();
         }
 
         public static string NameOfQuest(this ushort id)

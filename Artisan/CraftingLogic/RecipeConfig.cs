@@ -1,4 +1,4 @@
-﻿using Artisan.Autocraft;
+using Artisan.Autocraft;
 using Artisan.CraftingLogic.Solvers;
 using Artisan.GameInterop;
 using Artisan.RawInformation;
@@ -14,6 +14,7 @@ using Lumina.Excel.Sheets;
 using System;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.Serialization;
 using static Artisan.CraftingLogic.Solvers.ExpertSolverSettings;
 
 namespace Artisan.CraftingLogic;
@@ -21,6 +22,9 @@ namespace Artisan.CraftingLogic;
 [Serializable]
 public class RecipeConfig
 {
+    // IgnoreDataMember rather than Newtonsoft's JsonIgnore, which Dalamud doesn't recognise when Artisan has loaded a
+    // Newtonsoft.Json of its own
+
     public const uint Default = 0;
     public const uint Disabled = 1;
 
@@ -29,7 +33,9 @@ public class RecipeConfig
     [NonSerialized]
     public int TempSolverFlavour = -1;
 
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public string CurrentSolverType => TempSolverType != "" ? TempSolverType : SolverType;
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public int CurrentSolverFlavour => TempSolverFlavour != -1 ? TempSolverFlavour : SolverFlavour;
 
     [NonSerialized]
@@ -73,28 +79,46 @@ public class RecipeConfig
     public bool requiredPotionHQ = true;
 
 
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public bool FoodEnabled => RequiredFood != Disabled;
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public bool PotionEnabled => RequiredPotion != Disabled;
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public bool ManualEnabled => RequiredManual != Disabled;
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public bool SquadronManualEnabled => RequiredSquadronManual != Disabled;
 
 
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public uint RequiredFood => TempRequiredFood != 0 ? TempRequiredFood : (requiredFood == Default ? P.Config.DefaultConsumables.requiredFood : requiredFood);
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public uint RequiredPotion => TempRequiredPotion != 0 ? TempRequiredPotion : (requiredPotion == Default ? P.Config.DefaultConsumables.requiredPotion : requiredPotion);
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public uint RequiredManual => TempRequiredManual != 0 ? TempRequiredManual : (requiredManual == Default ? P.Config.DefaultConsumables.requiredManual : requiredManual);
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public uint RequiredSquadronManual => TempRequiredSquadronManual != 0 ? TempRequiredSquadronManual : (requiredSquadronManual == Default ? P.Config.DefaultConsumables.requiredSquadronManual : requiredSquadronManual);
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public bool RequiredFoodHQ => TempRequiredFood != 0 ? TempFoodHQ : (requiredFood == Default ? P.Config.DefaultConsumables.requiredFoodHQ : requiredFoodHQ);
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public bool RequiredPotionHQ => TempRequiredPotion != 0 ? TempPotionHQ : (requiredPotion == Default ? P.Config.DefaultConsumables.requiredPotionHQ : requiredPotionHQ);
 
 
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public string FoodName => requiredFood == Default && TempRequiredFood == 0 ? $"{P.Config.DefaultConsumables.FoodName} (Default)" : RequiredFood == Disabled ? "Disabled" : $"{(RequiredFoodHQ ? " " : "")}{ConsumableChecker.Food.FirstOrDefault(x => x.Id == RequiredFood).Name} (Qty: {ConsumableChecker.NumberOfConsumable(RequiredFood, RequiredFoodHQ)})";
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public string PotionName => requiredPotion == Default && TempRequiredPotion == 0 ? $"{P.Config.DefaultConsumables.PotionName} (Default)" : RequiredPotion == Disabled ? "Disabled" : $"{(RequiredPotionHQ ? " " : "")}{ConsumableChecker.Pots.FirstOrDefault(x => x.Id == RequiredPotion).Name} (Qty: {ConsumableChecker.NumberOfConsumable(RequiredPotion, RequiredPotionHQ)})";
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public string ManualName => requiredManual == Default && TempRequiredManual == 0 ? $"{P.Config.DefaultConsumables.ManualName} (Default)" : RequiredManual == Disabled ? "Disabled" : $"{ConsumableChecker.Manuals.FirstOrDefault(x => x.Id == RequiredManual).Name} (Qty: {ConsumableChecker.NumberOfConsumable(RequiredManual, false)})";
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public string SquadronManualName => requiredSquadronManual == Default && TempRequiredSquadronManual == 0 ? $"{P.Config.DefaultConsumables.SquadronManualName} (Default)" : RequiredSquadronManual == Disabled ? "Disabled" : $"{ConsumableChecker.SquadronManuals.FirstOrDefault(x => x.Id == RequiredSquadronManual).Name} (Qty: {ConsumableChecker.NumberOfConsumable(RequiredSquadronManual, false)})";
 
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public int ExpertProfileID => TempExpertProfileID ?? expertProfileID;
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public uint ExpertMaxSteadyUses => TempExpertMaxSteadyUses ?? expertMaxSteadyUses;
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public uint ExpertMaxMaterialMiracleUses => TempExpertUseMaterialMiracle != null ? TempExpertUseMaterialMiracle == true ? (uint)1 : (uint)0 : TempExpertMaxMaterialMiracleUses ?? expertMaxMaterialMiracleUses;
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public uint ExpertMinimumStepsBeforeMiracle => TempExpertMinimumStepsBeforeMiracle ?? expertMinimumStepsBeforeMiracle;
 
     /// <summary>
@@ -122,24 +146,21 @@ public class RecipeConfig
         ImGui.SetCursorPosX(labelStart + LabelColumnWidth());
     }
 
-    public float GetLargestName()
+    /// <summary>How wide the dropdowns are, before scaling: in the mini-menu's compact mode, and otherwise.</summary>
+    private const float CompactComboWidth = 200f, FullComboWidth = 280f;
+
+    public float GetLargestName() => (compact ? CompactComboWidth : FullComboWidth).Scale();
+
+    /// <summary>
+    ///     Sizes the dropdown after a label. A set width rather than whatever is left: the mini-menu sizes itself
+    ///     to its content, so a dropdown that only took what was left would never let the window grow wide
+    ///     enough to show what's chosen in it.
+    /// </summary>
+    private void SetComboWidth(bool hasButton)
     {
-        try
-        {
-            if (compact)
-                return CompactComboWidth.Scale();
-
-            return 32f + 350f; //Bandaid fix for the time being as below might crash
-        }
-        catch (Exception ex)
-        {
-            ex.Log();
-            return 0;
-        }
+        if (hasButton) ImGuiEx.SetNextItemFullWidth(-120);
+        else ImGui.SetNextItemWidth(GetLargestName());
     }
-
-    /// <summary>How wide the dropdowns are in the mini-menu's compact mode, before scaling.</summary>
-    private const float CompactComboWidth = 170f;
 
     /// <summary>
     ///     Set while the mini-menu is being drawn in its compact mode: the dropdowns are narrower, the
@@ -177,8 +198,11 @@ public class RecipeConfig
             ImGuiEx.TextCentered(text);
     }
 
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public bool SolverIsRaph => CurrentSolverType == typeof(RaphaelSolverDefintion).FullName!;
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public bool SolverIsStandard => CurrentSolverType == typeof(StandardSolverDefinition).FullName!;
+    [IgnoreDataMember] // worked out from the fields, so not saved
     public bool SolverIsExpert => CurrentSolverType == typeof(ExpertSolverDefinition).FullName! || CurrentSolverType == typeof(ExpertProbabilitySolverDefinition).FullName!;
 
     public bool Draw(uint recipeId, bool compactLayout = false)
@@ -226,7 +250,7 @@ public class RecipeConfig
     /// <summary>The recipe's icon and name over an accent rule. Drawn without a width of its own, so an auto-sized window can still shrink.</summary>
     private static void DrawRecipeHeader(Recipe recipe)
     {
-        var name = recipe.ItemResult.Value.Name.ToDalamudString().ToString();
+        var name = recipe.ItemResult.Localized().Name.ToDalamudString().ToString();
         var height = ImGui.GetFrameHeight();
         var pos = ImGui.GetCursorScreenPos();
         var draw = ImGui.GetWindowDrawList();
@@ -265,8 +289,7 @@ public class RecipeConfig
         var labelStart = ImGui.GetCursorPosX();
         ImGuiEx.TextV(SolversStrings.FoodUsage);
         AlignToLabelColumn(labelStart);
-        if (hasButton) ImGuiEx.SetNextItemFullWidth(-120);
-        else ImGui.PushItemWidth(MathF.Min(GetLargestName(), ImGui.GetContentRegionAvail().X));
+        SetComboWidth(hasButton);
         if (ImGui.BeginCombo("##foodBuff", FoodName))
         {
             if (this != P.Config.DefaultConsumables)
@@ -314,8 +337,7 @@ public class RecipeConfig
         var labelStart = ImGui.GetCursorPosX();
         ImGuiEx.TextV(SolversStrings.MedicineUsage);
         AlignToLabelColumn(labelStart);
-        if (hasButton) ImGuiEx.SetNextItemFullWidth(-120);
-        else ImGui.PushItemWidth(MathF.Min(GetLargestName(), ImGui.GetContentRegionAvail().X));
+        SetComboWidth(hasButton);
         if (ImGui.BeginCombo("##potBuff", PotionName))
         {
             if (this != P.Config.DefaultConsumables)
@@ -363,8 +385,7 @@ public class RecipeConfig
         var labelStart = ImGui.GetCursorPosX();
         ImGuiEx.TextV(SolversStrings.ManualUsage);
         AlignToLabelColumn(labelStart);
-        if (hasButton) ImGuiEx.SetNextItemFullWidth(-120);
-        else ImGui.PushItemWidth(MathF.Min(GetLargestName(), ImGui.GetContentRegionAvail().X));
+        SetComboWidth(hasButton);
         if (ImGui.BeginCombo("##manualBuff", ManualName))
         {
             if (this != P.Config.DefaultConsumables)
@@ -400,8 +421,7 @@ public class RecipeConfig
         var labelStart = ImGui.GetCursorPosX();
         ImGuiEx.TextV(SolversStrings.SquadronManual);
         AlignToLabelColumn(labelStart);
-        if (hasButton) ImGuiEx.SetNextItemFullWidth(-120);
-        else ImGui.PushItemWidth(MathF.Min(GetLargestName(), ImGui.GetContentRegionAvail().X));
+        SetComboWidth(hasButton);
         if (ImGui.BeginCombo("##squadronManualBuff", SquadronManualName))
         {
             if (this != P.Config.DefaultConsumables)
@@ -464,7 +484,7 @@ public class RecipeConfig
         var labelStart = ImGui.GetCursorPosX();
         ImGuiEx.TextV(SolversStrings.Solver);
         AlignToLabelColumn(labelStart);
-        if (hasButton) ImGuiEx.SetNextItemFullWidth(-120);
+        SetComboWidth(hasButton);
 
         if (ImGui.BeginCombo("##solver", solver.Name))
         {
@@ -522,7 +542,7 @@ public class RecipeConfig
             }
             AlignToLabelColumn(labelStart);
 
-            if (hasButton) ImGuiEx.SetNextItemFullWidth(-120);
+            SetComboWidth(hasButton);
             if (ImGui.BeginCombo("##expertProfile", expertProfile.Name))
             {
                 foreach (var c in P.Config.ExpertSolverProfiles.GetExpertProfilesWithDefault())

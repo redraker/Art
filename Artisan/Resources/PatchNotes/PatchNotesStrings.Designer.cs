@@ -403,6 +403,159 @@ namespace Artisan.Resources.PatchNotes {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Crystals you don&apos;t have enough of for the selected recipe now have a box around them in the crafting log, so running out is harder to miss. It can be turned off with {0} &gt; {1} &gt; &quot;{2}&quot;..
+        /// </summary>
+        internal static string V502CrystalHighlight {
+            get {
+                return ResourceManager.GetString("V502CrystalHighlight", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Ingredients that can come from desynthesis now say so, and go in their own {1} section when that&apos;s the best way to get them. Choose &quot;{0}&quot; from an ingredient&apos;s menu to see what to desynthesise, which class does it, and how many you already have..
+        /// </summary>
+        internal static string V502Desynthesis {
+            get {
+                return ResourceManager.GetString("V502Desynthesis", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Monster drops work the same way: choose &quot;{0}&quot; from an ingredient&apos;s menu to see which monsters drop it, their level and where they spawn, with the same map and teleport buttons. Monster Loot Hunter is no longer needed, though it&apos;s still offered if you have it..
+        /// </summary>
+        internal static string V502DroppedBy {
+            get {
+                return ResourceManager.GetString("V502DroppedBy", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The {0} has a new &quot;{3}&quot; choice for how crafts start. At the start of each craft it works out whether {4} or {5} gives the best chance of reaching the quality you want, and opens with that one. Pick it in {1} &gt; {2} &gt; &quot;{6}&quot;, which replaces the old setting for starting crafts with {5}..
+        /// </summary>
+        internal static string V502DynamicOpener {
+            get {
+                return ResourceManager.GetString("V502DynamicOpener", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The crafting window has a new &quot;{0}&quot; line under the craft&apos;s numbers. It shows how the craft should end if the solver&apos;s plan goes ahead: the HQ chance, max quality, the collectable threshold reached, or a failure. A fainter fill on the {1} bar shows how far quality should get. Both update after every step, and hovering the line explains how it&apos;s worked out..
+        /// </summary>
+        internal static string V502ExpectedResult {
+            get {
+                return ResourceManager.GetString("V502ExpectedResult", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The {0} now looks ahead too. Expert conditions are too random for a fixed plan, so before each action it plays the rest of the craft out many times with conditions rolled the way the recipe rolls them, and uses a different action from its usual rules when that comes out clearly better on average. To go back to the old behaviour, turn off {1} &gt; {2} &gt; &quot;{3}&quot;..
+        /// </summary>
+        internal static string V502ExpertLookahead {
+            get {
+                return ResourceManager.GetString("V502ExpertLookahead", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Artisan&apos;s own text and the text it takes from the game, such as item and action names, can now be in different languages. Set them with &quot;{2}&quot; and &quot;{3}&quot; in {0} &gt; {1}..
+        /// </summary>
+        internal static string V502GameLanguage {
+            get {
+                return ResourceManager.GetString("V502GameLanguage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Gathered ingredients and fish can now be grouped by where they&apos;re found. Turn on &quot;{0}&quot; in the {1} or {2} section of a list&apos;s {3} tab..
+        /// </summary>
+        internal static string V502IngredientsByLocation {
+            get {
+                return ResourceManager.GetString("V502IngredientsByLocation", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Many more ingredients now say where they come from: gardening, quests, duties, airship and submersible voyages, coffers and treasure maps, aetherial reduction, ventures and FATEs. Grown ones go in a {0} section, the rest in {1}, and Diadem materials in {2}. Choose &quot;{3}&quot; from an ingredient&apos;s menu for the details, including how many seeds, coffers and the like you already have, and map and teleport buttons for quest givers and FATEs..
+        /// </summary>
+        internal static string V502MoreSources {
+            get {
+                return ResourceManager.GetString("V502MoreSources", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; now also covers the scrip exchanges with tabs and the collectables exchanges that give items, such as Resplendent materials. Spearfished fish now count as {1} too..
+        /// </summary>
+        internal static string V502MoreVendors {
+            get {
+                return ResourceManager.GetString("V502MoreVendors", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Don&apos;t want this window popping up after updates? Turn off {0} &gt; {1} &gt; &quot;{2}&quot;. You can still open it any time with the &quot;{3}&quot; button at the bottom of the sidebar..
+        /// </summary>
+        internal static string V502PatchNotesSetting {
+            get {
+                return ResourceManager.GetString("V502PatchNotesSetting", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Turn on {0} &gt; {1} &gt; &quot;{2}&quot; and anything set to quick synth that you&apos;ve never made gets crafted once with the Progress Only Solver, then the rest are quick synthesised. This works in crafting lists and in {3}..
+        /// </summary>
+        internal static string V502ProgressOnlyUnlock {
+            get {
+                return ResourceManager.GetString("V502ProgressOnlyUnlock", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to There&apos;s a new {0} &gt; &quot;{1}&quot; section. It can put food, medicine, manuals or solvers back to the default on every recipe at once, and shows how many recipes each would change. &quot;{2}&quot; has moved there from {3}..
+        /// </summary>
+        internal static string V502ResetData {
+            get {
+                return ResourceManager.GetString("V502ResetData", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The {0} now plans ahead. It searches for a whole rotation much as Raphael does, fast enough to run while you craft, and plans again when a condition changes things. It gets a lot more quality out of the same stats, wastes fewer steps and fails fewer crafts. To go back to the old behaviour, turn off {1} &gt; {2} &gt; &quot;{3}&quot;..
+        /// </summary>
+        internal static string V502StandardLookahead {
+            get {
+                return ResourceManager.GetString("V502StandardLookahead", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Artisan now finds vendors itself. Choose &quot;{0}&quot; from an ingredient&apos;s menu to see who sells it, where they are and what it costs, then put a flag on the map or teleport to the nearest aetheryte. Item Vendor Location is no longer needed, though it&apos;s still offered if you have it..
+        /// </summary>
+        internal static string V502WhereToBuy {
+            get {
+                return ResourceManager.GetString("V502WhereToBuy", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Artisan now works with Knightshopper. With it installed, &quot;{1}&quot; &gt; &quot;{2}&quot; on any heading in a list&apos;s {0} tab sends it everything there that you still need and vendors sell. You can also right-click an ingredient to add just that one or to buy it straight away. Buying needs you to allow Artisan in Knightshopper&apos;s settings..
+        /// </summary>
+        internal static string V503Knightshopper {
+            get {
+                return ResourceManager.GetString("V503Knightshopper", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to In a list&apos;s {0} tab, the buttons for sending ingredients to other plugins are now together in &quot;{1}&quot; menus: one on each heading, and one for the whole list. The two export buttons are now one &quot;{2}&quot; menu..
+        /// </summary>
+        internal static string V503SendTo {
+            get {
+                return ResourceManager.GetString("V503SendTo", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to What&apos;s new in Artisan.
         /// </summary>
         internal static string WindowTitle {

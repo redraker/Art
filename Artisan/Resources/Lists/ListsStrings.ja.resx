@@ -245,9 +245,6 @@
   <data name="HasFeeshCatchAllRemainingFishThey" xml:space="preserve">
     <value>残りの魚をすべてFeeshに釣らせます。釣った魚は、このリストが完了または削除されるまで、Feeshのかばん整理の対象外として保護されます。</value>
   </data>
-  <data name="HoldShiftToChangeFromRemainingTo" xml:space="preserve">
-    <value>Shiftを押している間、「残り」から「必要」に切り替わります。</value>
-  </data>
   <data name="HQCountsInventoryAndRetainerHelp" xml:space="preserve">
     <value>製作可能な素材については、所持品とリテイナーのHQの数のみを表示します。</value>
   </data>
@@ -290,12 +287,6 @@
   <data name="ItemName" xml:space="preserve">
     <value>アイテム名</value>
   </data>
-  <data name="ItemVendorLookup" xml:space="preserve">
-    <value>販売NPCを検索</value>
-  </data>
-  <data name="ItemVendorLookupPleaseInstallItemVendor" xml:space="preserve">
-    <value>販売NPCを検索 (Item Vendor Locationをインストールしてください)</value>
-  </data>
   <data name="LeftClickAListToOpenThe" xml:space="preserve">
     <value>リストを左クリックするとエディターを開きます。右クリックするとエディターを開かずに選択します。</value>
   </data>
@@ -316,12 +307,6 @@
   </data>
   <data name="Method" xml:space="preserve">
     <value>方法</value>
-  </data>
-  <data name="MonsterLootLookup" xml:space="preserve">
-    <value>モンスタードロップを検索</value>
-  </data>
-  <data name="MonsterLootLookupPleaseInstallMonsterLoot" xml:space="preserve">
-    <value>モンスタードロップを検索 (Monster Loot Hunterをインストールしてください)</value>
   </data>
   <data name="NameCopiedToClipboard" xml:space="preserve">
     <value>名前をクリップボードにコピーしました</value>
@@ -582,6 +567,7 @@
 - Gatherbuddy
 - Gather &amp; Chill (アイテムを採集、またはその採集リストに追加)
 - WahTools (Feeshで魚を釣る)
+- Knightshopper (ショップで素材を購入)
 - Monster Loot Hunter</value>
   </data>
   <data name="YouDoNotHaveQuickSynthConsumables" xml:space="preserve">
@@ -847,5 +833,179 @@
   </data>
   <data name="LessRequiredSubcraft" xml:space="preserve">
     <value>└ {0} は {1} を使用します。{0} を {2} 個所持しているため、{4} の必要数が {3} 減ります。</value>
+  </data>
+  <data name="SortByLocation" xml:space="preserve">
+    <value>場所で並べ替え</value>
+  </data>
+  <data name="SortByLocationHelp" xml:space="preserve">
+    <value>採集素材を採集エリアごとにまとめて表示します。ひとつのエリアで全部集めてから次へ移動できます。</value>
+  </data>
+  <data name="LocationUnknown" xml:space="preserve">
+    <value>場所不明</value>
+  </data>
+  <data name="SortFishByLocationHelp" xml:space="preserve">
+    <value>魚を釣れるエリアごとにまとめて表示します。ひとつのエリアで全部釣ってから次へ移動できます。</value>
+  </data>
+  <data name="WhereToBuy" xml:space="preserve">
+    <value>購入場所</value>
+  </data>
+  <data name="ShowOnMap" xml:space="preserve">
+    <value>マップで表示</value>
+  </data>
+  <data name="OpenInItemVendorLocation" xml:space="preserve">
+    <value>Item Vendor Locationで開く</value>
+  </data>
+  <data name="TeleportToX" xml:space="preserve">
+    <value>{0}へテレポ</value>
+  </data>
+  <data name="AetheryteNotAttunedX" xml:space="preserve">
+    <value>{0}とはまだ交感していません</value>
+  </data>
+  <data name="NoAetheryteToTeleportTo" xml:space="preserve">
+    <value>テレポ先のエーテライトがありません</value>
+  </data>
+  <data name="DroppedBy" xml:space="preserve">
+    <value>ドロップするモンスター</value>
+  </data>
+  <data name="LoadingMonsterLocations" xml:space="preserve">
+    <value>モンスターの出現場所を読み込み中…</value>
+  </data>
+  <data name="OpenInMonsterLootHunter" xml:space="preserve">
+    <value>Monster Loot Hunterで開く</value>
+  </data>
+  <data name="LevelX" xml:space="preserve">
+    <value>Lv{0}</value>
+  </data>
+  <data name="Fate" xml:space="preserve">
+    <value>F.A.T.E.</value>
+  </data>
+  <data name="FateOnlyHelp" xml:space="preserve">
+    <value>F.A.T.E.の間だけ出現します。</value>
+  </data>
+  <data name="SourceDesynthesis" xml:space="preserve">
+    <value>分解</value>
+  </data>
+  <data name="DesynthesisedFrom" xml:space="preserve">
+    <value>分解で入手</value>
+  </data>
+  <data name="ItemLevelX" xml:space="preserve">
+    <value>アイテムレベル{0}</value>
+  </data>
+  <data name="SourceGardening" xml:space="preserve">
+    <value>園芸</value>
+  </data>
+  <data name="SourceOther" xml:space="preserve">
+    <value>その他の入手方法</value>
+  </data>
+  <data name="SourceSpecialContent" xml:space="preserve">
+    <value>特殊コンテンツ</value>
+  </data>
+  <data name="HowToGet" xml:space="preserve">
+    <value>入手方法</value>
+  </data>
+  <data name="GrownFrom" xml:space="preserve">
+    <value>栽培で入手</value>
+  </data>
+  <data name="Quests" xml:space="preserve">
+    <value>クエスト</value>
+  </data>
+  <data name="Duties" xml:space="preserve">
+    <value>コンテンツ</value>
+  </data>
+  <data name="AirshipVoyages" xml:space="preserve">
+    <value>飛空艇探索</value>
+  </data>
+  <data name="SubmersibleVoyages" xml:space="preserve">
+    <value>潜水艦探索</value>
+  </data>
+  <data name="FoundIn" xml:space="preserve">
+    <value>開封して入手</value>
+  </data>
+  <data name="AetherialReduction" xml:space="preserve">
+    <value>精選</value>
+  </data>
+  <data name="RetainerVentures" xml:space="preserve">
+    <value>リテイナーベンチャー</value>
+  </data>
+  <data name="Fates" xml:space="preserve">
+    <value>F.A.T.E.</value>
+  </data>
+  <data name="DiademInspection" xml:space="preserve">
+    <value>ディアデム諸島の検品</value>
+  </data>
+  <data name="RankX" xml:space="preserve">
+    <value>ランク{0}</value>
+  </data>
+  <data name="Crossbreeding" xml:space="preserve">
+    <value>交配</value>
+  </data>
+  <data name="NextToX" xml:space="preserve">
+    <value>{0}の隣に植える</value>
+  </data>
+  <data name="DesynthSourcesUnknown" xml:space="preserve">
+    <value>分解で入手できますが、どのアイテムから出るかはまだわかっていません。</value>
+  </data>
+  <data name="LoadingStepMaterials" xml:space="preserve">
+    <value>リストに必要なものを計算中</value>
+  </data>
+  <data name="LoadingStepSources" xml:space="preserve">
+    <value>入手方法を読み込み中</value>
+  </data>
+  <data name="LoadingStepIngredients" xml:space="preserve">
+    <value>素材を読み込み中</value>
+  </data>
+  <data name="LoadingStepHoldings" xml:space="preserve">
+    <value>所持数を確認中</value>
+  </data>
+  <data name="LoadingStepXOfY" xml:space="preserve">
+    <value>ステップ {0}/{1}</value>
+  </data>
+  <data name="LoadingXOfY" xml:space="preserve">
+    <value>{0}/{1}</value>
+  </data>
+  <data name="AddToKnightshopperList" xml:space="preserve">
+    <value>Knightshopper のリストに追加</value>
+  </data>
+  <data name="BuyWithKnightshopper" xml:space="preserve">
+    <value>Knightshopper で購入 ({0})</value>
+  </data>
+  <data name="StopKnightshopper" xml:space="preserve">
+    <value>Knightshopper を停止</value>
+  </data>
+  <data name="KnightshopperBuyingXX" xml:space="preserve">
+    <value>Knightshopper で {1} を{0}個購入しています。</value>
+  </data>
+  <data name="KnightshopperCouldNotBuyX" xml:space="preserve">
+    <value>Knightshopper は {0} を購入できませんでした: {1}</value>
+  </data>
+  <data name="KnightshopperNotAllowed" xml:space="preserve">
+    <value>Knightshopper が購入を許可しませんでした。Knightshopper の設定で IPC による購入を有効にし、許可するプラグインに Artisan を追加してください。</value>
+  </data>
+  <data name="KnightshopperFinished" xml:space="preserve">
+    <value>Knightshopper の購入が完了しました。</value>
+  </data>
+  <data name="KnightshopperStopped" xml:space="preserve">
+    <value>Knightshopper の購入を停止しました。</value>
+  </data>
+  <data name="KnightshopperFailed" xml:space="preserve">
+    <value>Knightshopper は購入を完了できませんでした: {0}</value>
+  </data>
+  <data name="KnightshopperPreviewFailed" xml:space="preserve">
+    <value>Knightshopper はインポートプレビューを開けませんでした: {0}</value>
+  </data>
+  <data name="SendTo" xml:space="preserve">
+    <value>送る...</value>
+  </data>
+  <data name="AddAllToKnightshopperList" xml:space="preserve">
+    <value>すべて Knightshopper のリストに追加</value>
+  </data>
+  <data name="AddAllToKnightshopperListHelp" xml:space="preserve">
+    <value>この見出しの素材のうち、まだ必要でショップで販売されているものをすべて含む、Knightshopper のインポートプレビューを開きます。Knightshopper でリストを保存して開始するまで、何も購入されません。</value>
+  </data>
+  <data name="ExportMenu" xml:space="preserve">
+    <value>エクスポート...</value>
+  </data>
+  <data name="AddEverythingToKnightshopperListHelp" xml:space="preserve">
+    <value>すべてのカテゴリから、まだ必要でショップで販売されているものをすべて含む、Knightshopper のインポートプレビューを開きます。このリストで製作するものは含まれません。Knightshopper でリストを保存して開始するまで、何も購入されません。</value>
   </data>
 </root>

@@ -245,9 +245,6 @@
   <data name="HasFeeshCatchAllRemainingFishThey" xml:space="preserve">
     <value>讓 Feesh 釣取所有剩餘的魚。在此清單完成或刪除之前，這些魚不會被 Feesh 的背包清理功能處理。</value>
   </data>
-  <data name="HoldShiftToChangeFromRemainingTo" xml:space="preserve">
-    <value>按住 Shift 可從剩餘切換為所需。</value>
-  </data>
   <data name="HQCountsInventoryAndRetainerHelp" xml:space="preserve">
     <value>對於可製作的材料，只顯示背包與僱員處的 HQ 數量。</value>
   </data>
@@ -290,12 +287,6 @@
   <data name="ItemName" xml:space="preserve">
     <value>物品名稱</value>
   </data>
-  <data name="ItemVendorLookup" xml:space="preserve">
-    <value>查詢販售商人</value>
-  </data>
-  <data name="ItemVendorLookupPleaseInstallItemVendor" xml:space="preserve">
-    <value>查詢販售商人（請安裝 Item Vendor Location）</value>
-  </data>
   <data name="LeftClickAListToOpenThe" xml:space="preserve">
     <value>左鍵點擊清單開啟編輯器。右鍵點擊清單可選取而不開啟編輯器。</value>
   </data>
@@ -316,12 +307,6 @@
   </data>
   <data name="Method" xml:space="preserve">
     <value>方式</value>
-  </data>
-  <data name="MonsterLootLookup" xml:space="preserve">
-    <value>查詢怪物掉落</value>
-  </data>
-  <data name="MonsterLootLookupPleaseInstallMonsterLoot" xml:space="preserve">
-    <value>查詢怪物掉落（請安裝 Monster Loot Hunter）</value>
   </data>
   <data name="NameCopiedToClipboard" xml:space="preserve">
     <value>名稱已複製到剪貼簿</value>
@@ -582,6 +567,7 @@
 - Gatherbuddy
 - Gather &amp; Chill（採集物品或將其新增到它的採集清單）
 - WahTools（用 Feesh 釣魚）
+- Knightshopper（從商店購買材料）
 - Monster Loot Hunter</value>
   </data>
   <data name="YouDoNotHaveQuickSynthConsumables" xml:space="preserve">
@@ -847,5 +833,179 @@
   </data>
   <data name="LessRequiredSubcraft" xml:space="preserve">
     <value>└ {0} 需要使用 {1},你持有 {2} 個 {0},因此 {4} 的所需數量減少 {3}。</value>
+  </data>
+  <data name="SortByLocation" xml:space="preserve">
+    <value>依地點排序</value>
+  </data>
+  <data name="SortByLocationHelp" xml:space="preserve">
+    <value>依採集區域將採集材料分組，方便在一個區域收集完畢後再前往下一處。</value>
+  </data>
+  <data name="LocationUnknown" xml:space="preserve">
+    <value>地點未知</value>
+  </data>
+  <data name="SortFishByLocationHelp" xml:space="preserve">
+    <value>依釣魚區域將魚類分組，方便在一個區域釣完後再前往下一處。</value>
+  </data>
+  <data name="WhereToBuy" xml:space="preserve">
+    <value>購買地點</value>
+  </data>
+  <data name="ShowOnMap" xml:space="preserve">
+    <value>在地圖上顯示</value>
+  </data>
+  <data name="OpenInItemVendorLocation" xml:space="preserve">
+    <value>在 Item Vendor Location 中開啟</value>
+  </data>
+  <data name="TeleportToX" xml:space="preserve">
+    <value>傳送到{0}</value>
+  </data>
+  <data name="AetheryteNotAttunedX" xml:space="preserve">
+    <value>尚未與{0}共鳴</value>
+  </data>
+  <data name="NoAetheryteToTeleportTo" xml:space="preserve">
+    <value>沒有可傳送的以太之光</value>
+  </data>
+  <data name="DroppedBy" xml:space="preserve">
+    <value>掉落來源</value>
+  </data>
+  <data name="LoadingMonsterLocations" xml:space="preserve">
+    <value>正在載入怪物位置…</value>
+  </data>
+  <data name="OpenInMonsterLootHunter" xml:space="preserve">
+    <value>在 Monster Loot Hunter 中開啟</value>
+  </data>
+  <data name="LevelX" xml:space="preserve">
+    <value>{0}級</value>
+  </data>
+  <data name="Fate" xml:space="preserve">
+    <value>危命任務</value>
+  </data>
+  <data name="FateOnlyHelp" xml:space="preserve">
+    <value>僅在危命任務期間出現。</value>
+  </data>
+  <data name="SourceDesynthesis" xml:space="preserve">
+    <value>分解</value>
+  </data>
+  <data name="DesynthesisedFrom" xml:space="preserve">
+    <value>分解獲得</value>
+  </data>
+  <data name="ItemLevelX" xml:space="preserve">
+    <value>品級{0}</value>
+  </data>
+  <data name="SourceGardening" xml:space="preserve">
+    <value>園藝</value>
+  </data>
+  <data name="SourceOther" xml:space="preserve">
+    <value>其他來源</value>
+  </data>
+  <data name="SourceSpecialContent" xml:space="preserve">
+    <value>特殊內容</value>
+  </data>
+  <data name="HowToGet" xml:space="preserve">
+    <value>取得方式</value>
+  </data>
+  <data name="GrownFrom" xml:space="preserve">
+    <value>栽培獲得</value>
+  </data>
+  <data name="Quests" xml:space="preserve">
+    <value>任務</value>
+  </data>
+  <data name="Duties" xml:space="preserve">
+    <value>副本</value>
+  </data>
+  <data name="AirshipVoyages" xml:space="preserve">
+    <value>飛空艇探索</value>
+  </data>
+  <data name="SubmersibleVoyages" xml:space="preserve">
+    <value>潛水艇探索</value>
+  </data>
+  <data name="FoundIn" xml:space="preserve">
+    <value>開啟獲得</value>
+  </data>
+  <data name="AetherialReduction" xml:space="preserve">
+    <value>精選</value>
+  </data>
+  <data name="RetainerVentures" xml:space="preserve">
+    <value>僱員探險</value>
+  </data>
+  <data name="Fates" xml:space="preserve">
+    <value>危命任務</value>
+  </data>
+  <data name="DiademInspection" xml:space="preserve">
+    <value>雲冠群島檢驗</value>
+  </data>
+  <data name="RankX" xml:space="preserve">
+    <value>等級 {0}</value>
+  </data>
+  <data name="Crossbreeding" xml:space="preserve">
+    <value>雜交</value>
+  </data>
+  <data name="NextToX" xml:space="preserve">
+    <value>種在{0}旁邊</value>
+  </data>
+  <data name="DesynthSourcesUnknown" xml:space="preserve">
+    <value>可透過分解獲得，但目前還不知道分解哪些物品會得到它。</value>
+  </data>
+  <data name="LoadingStepMaterials" xml:space="preserve">
+    <value>正在計算清單所需材料</value>
+  </data>
+  <data name="LoadingStepSources" xml:space="preserve">
+    <value>正在載入取得途徑</value>
+  </data>
+  <data name="LoadingStepIngredients" xml:space="preserve">
+    <value>正在讀取材料</value>
+  </data>
+  <data name="LoadingStepHoldings" xml:space="preserve">
+    <value>正在檢查已持有數量</value>
+  </data>
+  <data name="LoadingStepXOfY" xml:space="preserve">
+    <value>第 {0} 步，共 {1} 步</value>
+  </data>
+  <data name="LoadingXOfY" xml:space="preserve">
+    <value>{0}/{1}</value>
+  </data>
+  <data name="AddToKnightshopperList" xml:space="preserve">
+    <value>新增到 Knightshopper 清單</value>
+  </data>
+  <data name="BuyWithKnightshopper" xml:space="preserve">
+    <value>用 Knightshopper 購買（{0}）</value>
+  </data>
+  <data name="StopKnightshopper" xml:space="preserve">
+    <value>停止 Knightshopper</value>
+  </data>
+  <data name="KnightshopperBuyingXX" xml:space="preserve">
+    <value>正在用 Knightshopper 購買 {0}x {1}。</value>
+  </data>
+  <data name="KnightshopperCouldNotBuyX" xml:space="preserve">
+    <value>Knightshopper 無法購買 {0}：{1}</value>
+  </data>
+  <data name="KnightshopperNotAllowed" xml:space="preserve">
+    <value>Knightshopper 不允許此次購買。請在其設定中啟用 IPC 購買，並將 Artisan 新增到允許的插件中。</value>
+  </data>
+  <data name="KnightshopperFinished" xml:space="preserve">
+    <value>Knightshopper 已完成購買。</value>
+  </data>
+  <data name="KnightshopperStopped" xml:space="preserve">
+    <value>Knightshopper 已停止購買。</value>
+  </data>
+  <data name="KnightshopperFailed" xml:space="preserve">
+    <value>Knightshopper 無法完成購買：{0}</value>
+  </data>
+  <data name="KnightshopperPreviewFailed" xml:space="preserve">
+    <value>Knightshopper 無法開啟匯入預覽：{0}</value>
+  </data>
+  <data name="SendTo" xml:space="preserve">
+    <value>傳送到…</value>
+  </data>
+  <data name="AddAllToKnightshopperList" xml:space="preserve">
+    <value>全部新增到 Knightshopper 清單</value>
+  </data>
+  <data name="AddAllToKnightshopperListHelp" xml:space="preserve">
+    <value>開啟 Knightshopper 的匯入預覽，其中包含此分類下仍需要且商店有售的所有材料。在 Knightshopper 中儲存並啟動清單之前，不會購買任何物品。</value>
+  </data>
+  <data name="ExportMenu" xml:space="preserve">
+    <value>匯出…</value>
+  </data>
+  <data name="AddEverythingToKnightshopperListHelp" xml:space="preserve">
+    <value>開啟 Knightshopper 的匯入預覽，其中包含所有分類下仍需要且商店有售的材料。此清單自行製作的物品不包含在內。在 Knightshopper 中儲存並啟動清單之前，不會購買任何物品。</value>
   </data>
 </root>

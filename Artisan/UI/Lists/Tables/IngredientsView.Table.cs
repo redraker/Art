@@ -153,13 +153,20 @@ namespace Artisan.UI.Tables
                     Options =
                     [
                         (ItemFilter.Crafted, ListsStrings.Crafted), (ItemFilter.Gathered, ListsStrings.Gathered), (ItemFilter.Fishing, ListsStrings.SourceFishing),
-                        (ItemFilter.Vendor, ListsStrings.SourceVendor), (ItemFilter.MonsterDrop, ListsStrings.SourceMonsterDrop), (ItemFilter.Unknown, ListsStrings.SourceUnknown),
+                        (ItemFilter.Vendor, ListsStrings.SourceVendor), (ItemFilter.MonsterDrop, ListsStrings.SourceMonsterDrop),
+                        (ItemFilter.Desynthesis, ListsStrings.SourceDesynthesis), (ItemFilter.Gardening, ListsStrings.SourceGardening),
+                        (ItemFilter.OtherSources, ListsStrings.SourceOther), (ItemFilter.SpecialContent, ListsStrings.SourceSpecialContent),
+                        (ItemFilter.Unknown, ListsStrings.SourceUnknown),
                     ],
                     Passes = item => (item.Sources.Contains(1) && Showing(ItemFilter.Crafted))
                         || (item.Sources.Contains(2) && Showing(ItemFilter.Gathered))
                         || (item.Sources.Contains(3) && Showing(ItemFilter.Fishing))
                         || (item.Sources.Contains(4) && Showing(ItemFilter.Vendor))
                         || (item.Sources.Contains(5) && Showing(ItemFilter.MonsterDrop))
+                        || (item.Sources.Contains(6) && Showing(ItemFilter.Desynthesis))
+                        || (item.Sources.Contains(7) && Showing(ItemFilter.Gardening))
+                        || (item.Sources.Contains(8) && Showing(ItemFilter.OtherSources))
+                        || (item.Sources.Contains(9) && Showing(ItemFilter.SpecialContent))
                         || (item.Sources.Contains(-1) && Showing(ItemFilter.Unknown)),
                     Compare = (l, r) => string.Compare(string.Join(", ", l.Sources), string.Join(", ", r.Sources), StringComparison.InvariantCulture),
                     Draw = item => ImGui.TextUnformatted(SourcesText(item)),
@@ -248,7 +255,7 @@ namespace Artisan.UI.Tables
 
         private static string UsedInText(Ingredient item) => string.Join(", ", item.UsedInCrafts.Select(x => x.NameOfRecipe()));
 
-        private static string ZoneName(Ingredient item) => item.GatherZone.PlaceName.Value.Name.ToString();
+        private static string ZoneName(Ingredient item) => item.GatherZone.PlaceName.Localized().Name.ToString();
 
         private string CheapestText(Ingredient item)
         {
@@ -638,38 +645,17 @@ namespace Artisan.UI.Tables
             if (Widgets.ToggleSwitchLabeled(ListsStrings.EnableColourValidation, ref P.Config.DefaultColourValidation))
                 P.Config.Save();
 
-            // Hold shift to export everything the list needs, rather than only what is still missing
-            if (ImGui.GetIO().KeyShift)
-            {
-                Inline(ImGuiHelpers.GetButtonSize(ListsStrings.ExportRequiredIngredientsAsPlainText).X);
-                if (ImGui.Button(ListsStrings.ExportRequiredIngredientsAsPlainText))
-                    Export(ListItems.Where(x => x.Required > 0).Select(x => (x.Required, x)), ListsStrings.RequiredItemsCopiedToClipboard, ListsStrings.NoItemsRequiredToBeCopied);
-            }
-            else
-            {
-                Inline(ImGuiHelpers.GetButtonSize(ListsStrings.ExportRemainingIngredientsAsPlainText).X);
-                if (ImGui.Button(ListsStrings.ExportRemainingIngredientsAsPlainText))
-                    Export(ListItems.Where(x => x.Remaining > 0).Select(x => (x.Remaining, x)), ListsStrings.RemainingItemsCopiedToClipboard, ListsStrings.NoItemsRemainingToBeCopied);
-                if (ImGui.IsItemHovered())
-                    ImGuiEx.Tooltip(ListsStrings.HoldShiftToChangeFromRemainingTo);
-            }
+            Inline(ImGuiHelpers.GetButtonSize(ListsStrings.ExportMenu).X);
+            DrawActionMenu(ListsStrings.ExportMenu, "export", ExportActions());
 
-            if (GatherChill.IsEnabled())
+            // Rows aren't otherwise refreshed in table view
+            if (Knightshopper.CanImport)
+                RefreshRows(hqOnly);
+            var sends = SendActions(null);
+            if (sends.Count > 0)
             {
-                Inline(ImGuiHelpers.GetButtonSize(ListsStrings.SendRemainingToGatherChill).X);
-                if (ImGui.Button(ListsStrings.SendRemainingToGatherChill))
-                    SendToGatherChill();
-                if (ImGui.IsItemHovered())
-                    ImGuiEx.Tooltip(ListsStrings.ReplacesGatherChillsGatherListWithAll);
-            }
-
-            if (Feesh.IsEnabled())
-            {
-                Inline(ImGuiHelpers.GetButtonSize(ListsStrings.SendRemainingToFeesh).X);
-                if (ImGui.Button(ListsStrings.SendRemainingToFeesh))
-                    SendToFeesh();
-                if (ImGui.IsItemHovered())
-                    ImGuiEx.Tooltip(ListsStrings.HasFeeshCatchAllRemainingFishThey);
+                Inline(ImGuiHelpers.GetButtonSize(ListsStrings.SendTo).X);
+                DrawActionMenu(ListsStrings.SendTo, "sendAll", sends);
             }
 
             Inline(ImGuiHelpers.GetButtonSize(ListsStrings.NeedHelp).X);
@@ -698,7 +684,7 @@ namespace Artisan.UI.Tables
 
         private static void DrawTableHelp()
         {
-            var windowSize = new Vector2(1024 * ImGuiHelpers.GlobalScale, ImGui.GetTextLineHeightWithSpacing() * 13 + 2 * ImGui.GetFrameHeightWithSpacing());
+            var windowSize = new Vector2(1024 * ImGuiHelpers.GlobalScale, ImGui.GetTextLineHeightWithSpacing() * 14 + 2 * ImGui.GetFrameHeightWithSpacing());
             ImGui.SetNextWindowSize(windowSize);
             ImGui.SetNextWindowPos((ImGui.GetIO().DisplaySize - windowSize) / 2);
 

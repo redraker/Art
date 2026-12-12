@@ -115,7 +115,7 @@ namespace Artisan.Resources.Crafting {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Cannot start endurance as you do not possess all ingredients for your recipe in your inventory..
+        ///   Looks up a localized string similar to Cannot start Repeat Crafting as you do not possess all ingredients for your recipe in your inventory..
         /// </summary>
         internal static string CannotStartEnduranceAsYouDoNot {
             get {
@@ -124,7 +124,7 @@ namespace Artisan.Resources.Crafting {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Cannot start endurance whilst processing a list..
+        ///   Looks up a localized string similar to Cannot start Repeat Crafting whilst processing a list..
         /// </summary>
         internal static string CannotStartEnduranceWhilstProcessingAList {
             get {
@@ -133,7 +133,7 @@ namespace Artisan.Resources.Crafting {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Cannot start endurance without setting a recipe..
+        ///   Looks up a localized string similar to Cannot start Repeat Crafting without setting a recipe..
         /// </summary>
         internal static string CannotStartEnduranceWithoutSettingARecipe {
             get {
@@ -178,7 +178,25 @@ namespace Artisan.Resources.Crafting {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Disable Endurance.
+        ///   Looks up a localized string similar to Crafting {0} once with the Progress Only Solver, then quick synthesising the rest..
+        /// </summary>
+        internal static string CraftingXOnceToUnlockQuickSynth {
+            get {
+                return ResourceManager.GetString("CraftingXOnceToUnlockQuickSynth", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Craft {0} of {1}.
+        /// </summary>
+        internal static string CraftXOfY {
+            get {
+                return ResourceManager.GetString("CraftXOfY", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Stop Repeating.
         /// </summary>
         internal static string DisableEndurance {
             get {
@@ -205,7 +223,7 @@ namespace Artisan.Resources.Crafting {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Endurance is not running so cannot be stopped..
+        ///   Looks up a localized string similar to Repeat Crafting is not running so cannot be stopped..
         /// </summary>
         internal static string EnduranceIsNotRunningSoCannotBe {
             get {
@@ -214,7 +232,7 @@ namespace Artisan.Resources.Crafting {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Endurance Mode Toggle.
+        ///   Looks up a localized string similar to Repeat Crafting.
         /// </summary>
         internal static string EnduranceModeToggle {
             get {
@@ -246,6 +264,78 @@ namespace Artisan.Resources.Crafting {
         internal static string ExNumberOfSteps {
             get {
                 return ResourceManager.GetString("ExNumberOfSteps", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Completes.
+        /// </summary>
+        internal static string ExpectedCompletes {
+            get {
+                return ResourceManager.GetString("ExpectedCompletes", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Fails.
+        /// </summary>
+        internal static string ExpectedFails {
+            get {
+                return ResourceManager.GetString("ExpectedFails", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to HQ {0}%.
+        /// </summary>
+        internal static string ExpectedHQ {
+            get {
+                return ResourceManager.GetString("ExpectedHQ", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Max quality.
+        /// </summary>
+        internal static string ExpectedMaxQuality {
+            get {
+                return ResourceManager.GetString("ExpectedMaxQuality", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Quality met.
+        /// </summary>
+        internal static string ExpectedQualityMet {
+            get {
+                return ResourceManager.GetString("ExpectedQualityMet", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Expected result.
+        /// </summary>
+        internal static string ExpectedResult {
+            get {
+                return ResourceManager.GetString("ExpectedResult", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Where this craft should end up if the solver&apos;s plan goes ahead from here, every action succeeds and every condition is Normal. It&apos;s worked out again after each step..
+        /// </summary>
+        internal static string ExpectedResultHelp {
+            get {
+                return ResourceManager.GetString("ExpectedResultHelp", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Threshold {0}.
+        /// </summary>
+        internal static string ExpectedTier {
+            get {
+                return ResourceManager.GetString("ExpectedTier", resourceCulture);
             }
         }
         
@@ -328,6 +418,24 @@ namespace Artisan.Resources.Crafting {
         internal static string MissingIngredientsList {
             get {
                 return ResourceManager.GetString("MissingIngredientsList", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Auto.
+        /// </summary>
+        internal static string ModeAuto {
+            get {
+                return ResourceManager.GetString("ModeAuto", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Semi-manual.
+        /// </summary>
+        internal static string ModeSemiManual {
+            get {
+                return ResourceManager.GetString("ModeSemiManual", resourceCulture);
             }
         }
         
@@ -654,6 +762,15 @@ namespace Artisan.Resources.Crafting {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Time left.
+        /// </summary>
+        internal static string TimeLeft {
+            get {
+                return ResourceManager.GetString("TimeLeft", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Trial Craft Repeat.
         /// </summary>
         internal static string TrialCraftRepeat {
@@ -740,42 +857,6 @@ namespace Artisan.Resources.Crafting {
         internal static string WarningYouHaveTheAutoFocusRecipe {
             get {
                 return ResourceManager.GetString("WarningYouHaveTheAutoFocusRecipe", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Auto.
-        /// </summary>
-        internal static string ModeAuto {
-            get {
-                return ResourceManager.GetString("ModeAuto", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Semi-manual.
-        /// </summary>
-        internal static string ModeSemiManual {
-            get {
-                return ResourceManager.GetString("ModeSemiManual", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Craft {0} of {1}.
-        /// </summary>
-        internal static string CraftXOfY {
-            get {
-                return ResourceManager.GetString("CraftXOfY", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Time left.
-        /// </summary>
-        internal static string TimeLeft {
-            get {
-                return ResourceManager.GetString("TimeLeft", resourceCulture);
             }
         }
     }

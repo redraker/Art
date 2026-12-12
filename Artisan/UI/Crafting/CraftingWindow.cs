@@ -15,6 +15,7 @@ using ECommons.Logging;
 using Dalamud.Bindings.ImGui;
 using System;
 using System.Numerics;
+using System.Threading.Tasks;
 using ECommons;
 using Lumina.Excel.Sheets;
 
@@ -29,6 +30,17 @@ namespace Artisan.UI
 
         /// <summary>Whether a solver is running a craft, and so whether there is anything to estimate.</summary>
         private bool _estimating;
+
+        // The expert solver's crafts go however the conditions take them, so the time they'll take swings about from
+        // one step to the next; no time is shown for them (or for a run or list while one is under way)
+        private bool _noTime;
+
+        // Estimates play the rest of a craft out with a copy of the solver, which takes as long as the solver does
+        // (a first plan, a replan after a condition), so they're worked out off the game thread. A result only counts
+        // if no newer estimate has been asked for since, in the same craft.
+        private int _craftGeneration;
+        private int _stepGeneration;
+        private bool _haveStepEstimate;
         /// <summary>Time left in the craft in progress. Counted down only while an action is running or about to be run for the player.</summary>
         private TimeSpan _currentRemaining;
         /// <summary>Predicted length of one whole craft of this recipe, before correction.</summary>
@@ -37,10 +49,9 @@ namespace Artisan.UI
         private uint _perCraftRecipe;
         /// <summary>Crafts still to come after the one in progress.</summary>
         private int _craftsAfterThis;
-        /// <summary>Measured time per action over predicted time per action.</summary>
-        private double _pace = 1;
-        /// <summary>Measured time from one craft finishing to the next starting.</summary>
-        private TimeSpan _gap = TimeSpan.FromSeconds(3);
+        // How actions and the gaps between crafts really go, learnt and kept between sessions
+        private static double Pace => CraftTiming.Pace;
+        private static TimeSpan Gap => CraftTiming.Gap;
         private long _finishedAt;
         private long _estimateTickedAt;
         /// <summary>Time spent acting since the last recommendation, and how long that action was predicted to take.</summary>
@@ -49,19 +60,43 @@ namespace Artisan.UI
 
         // The last craft's status, kept on show between the crafts of a run
         private string _shownSolver = string.Empty;
+
+        // What the window shows as the solver's recommendation. Kept while the solver works out the next one, so the
+        // window doesn't blank out for a moment every step.
+        private Solver.Recommendation _shownRec;
+
         private StepState? _shownStep;
         private CraftState? _shownCraft;
+
+        /// <summary>
+        ///     The step the craft on show should end on if the solver's plan goes ahead, worked out again each step along
+        ///     with the time left. Null until the first answer is back, or when the playout didn't reach the end.
+        /// </summary>
+        private StepState? _expected;
         private bool _shownMasterWarning;
 
-        /// <summary>The list position last seen, and when it changed: how far into a quick synthesis the list is.</summary>
-        private int _listIndex = -1;
-        private long _listIndexAt;
+        private static TimeSpan QuickEach => QuickSynthTiming.Item;
+
+        /// <summary>
+        ///     Whether Repeat Crafting is quick synthesising its recipe. A recipe that's never been crafted is
+        ///     crafted normally the first time, so a run can start with one solved craft before the quick ones.
+        /// </summary>
+        private static bool EnduranceQuickSynth =>
+            Endurance.Enable && P.Config.QuickSynthMode
+            && LuminaSheets.RecipeSheet!.TryGetValue(Endurance.RecipeID, out var recipe) && recipe.CanQuickSynth;
+
+        /// <summary>The quick synthesis batch under way, if there is one.</summary>
+        private static bool InQuickBatch(out int cur, out int max)
+        {
+            (cur, max) = Crafting.QuickSynthState;
+            return Crafting.CurState == Crafting.State.QuickCraft && max > 0;
+        }
 
         /// <summary>The crafts of the list from <paramref name="index"/> onwards, at the pace this session is going.</summary>
         private TimeSpan ListTimeFrom(int index)
         {
-            var (solved, solvedCount, quick) = CraftingListUI.ScheduleFrom(index);
-            return solved * _pace + solvedCount * _gap + quick;
+            var (solved, solvedCount, quick, batches) = CraftingListUI.ScheduleFrom(index);
+            return solved * Pace + solvedCount * Gap + quick * QuickEach + batches * QuickSynthTiming.Batch;
         }
 
         /// <summary>
@@ -79,14 +114,18 @@ namespace Artisan.UI
                 if (_estimating)
                     return _currentRemaining + ListTimeFrom(index + 1);
 
-                // Nothing is being solved: everything from here on is still to come. It counts down through a
-                // quick synthesis, or through the gap before the next craft, for as long as those usually last.
-                // Past that something else is going on (repairs, food, a pause), and the estimate holds.
-                var now = Environment.TickCount64;
-                var (since, limit) = Crafting.CurState == Crafting.State.QuickCraft
-                    ? (now - _listIndexAt, CraftingListUI.QuickSynthDuration)
-                    : (_finishedAt != 0 ? now - _finishedAt : 0, _gap);
-                var into = TimeSpan.FromMilliseconds(Math.Clamp(since, 0, (long)limit.TotalMilliseconds));
+                // A quick synthesis batch: what's left of it, then everything after it. The list moves on one
+                // place with each result, so the batch ends as many places on as it has results still to come.
+                if (InQuickBatch(out var cur, out var max))
+                    return QuickSynthTiming.BatchLeft(cur, max) + ListTimeFrom(index + Math.Max(0, QuickSynthTiming.EffectiveMax(cur, max) - cur));
+
+                // Nothing is being solved: everything from here on is still to come. It counts down through
+                // getting the next craft going, for as long as that usually takes. Past that something else is
+                // going on (repairs, food, a pause), and the estimate holds.
+                var nextIsQuick = CraftingListUI.ScheduleFrom(index).QuickCount > CraftingListUI.ScheduleFrom(index + 1).QuickCount;
+                var into = nextIsQuick
+                    ? QuickSynthTiming.IntoBatchStart
+                    : TimeSpan.FromMilliseconds(Math.Clamp(_finishedAt != 0 ? Environment.TickCount64 - _finishedAt : 0, 0, (long)Gap.TotalMilliseconds));
 
                 var left = ListTimeFrom(index) - into;
                 return left > TimeSpan.Zero ? left : TimeSpan.Zero;
@@ -101,7 +140,30 @@ namespace Artisan.UI
                     return ListRemaining;
 
                 if (_estimating)
-                    return _currentRemaining + _craftsAfterThis * (_perCraft * _pace + _gap);
+                {
+                    // A craft that unlocks quick synthesis: everything after it is quick synthesised
+                    if (EnduranceQuickSynth)
+                        return _currentRemaining + _craftsAfterThis * QuickEach + QuickSynthTiming.BatchesFor(_craftsAfterThis) * QuickSynthTiming.Batch;
+                    return _currentRemaining + _craftsAfterThis * (_perCraft * Pace + Gap);
+                }
+
+                // A "craft X times" run of quick syntheses, counting down through each as it goes
+                if (Endurance.Enable && P.Config.CraftingX && P.Config.CraftX > 0 && EnduranceQuickSynth)
+                {
+                    // What's left of the batch under way, then the rest in batches of their own. The count goes
+                    // down by one with each result, so the rest is what the batch won't cover.
+                    if (InQuickBatch(out var cur, out var max))
+                    {
+                        var rest = Math.Max(0, P.Config.CraftX - (QuickSynthTiming.EffectiveMax(cur, max) - cur));
+                        return QuickSynthTiming.BatchLeft(cur, max) + rest * QuickEach + QuickSynthTiming.BatchesFor(rest) * QuickSynthTiming.Batch;
+                    }
+                    var left = P.Config.CraftX * QuickEach + QuickSynthTiming.BatchesFor(P.Config.CraftX) * QuickSynthTiming.Batch - QuickSynthTiming.IntoBatchStart;
+                    return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+                }
+
+                // A quick synthesis on its own: what's left of it
+                if (InQuickBatch(out var onItsOwnCur, out var onItsOwnMax))
+                    return QuickSynthTiming.BatchLeft(onItsOwnCur, onItsOwnMax);
 
                 // Between the crafts of a "craft X times" run: everything left is still to come
                 if (Endurance.Enable && P.Config.CraftingX && P.Config.CraftX > 0 && _perCraft > TimeSpan.Zero && _perCraftRecipe == Endurance.RecipeID)
@@ -109,8 +171,8 @@ namespace Artisan.UI
                     // The gap itself counts down too, for as long as a gap usually lasts. Past that something
                     // else is going on (repairs, food, a pause), and the estimate holds until the next craft.
                     var sinceFinish = _finishedAt != 0 ? TimeSpan.FromMilliseconds(Environment.TickCount64 - _finishedAt) : TimeSpan.Zero;
-                    var intoGap = sinceFinish < TimeSpan.Zero ? TimeSpan.Zero : sinceFinish > _gap ? _gap : sinceFinish;
-                    return P.Config.CraftX * (_perCraft * _pace + _gap) - intoGap;
+                    var intoGap = sinceFinish < TimeSpan.Zero ? TimeSpan.Zero : sinceFinish > Gap ? Gap : sinceFinish;
+                    return P.Config.CraftX * (_perCraft * Pace + Gap) - intoGap;
                 }
 
                 return TimeSpan.Zero;
@@ -120,6 +182,9 @@ namespace Artisan.UI
         private int _doNextCounter;
         private int _doNextTotal;
 
+        /// <summary>Wide enough for the solver's name and its note on the step, in every language, before "…" is needed.</summary>
+        private const float WindowWidth = 340f;
+
         public CraftingWindow() : base("Artisan Crafting Window###MainCraftWindow", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar)
         {
             IsOpen = true;
@@ -127,9 +192,10 @@ namespace Artisan.UI
             RespectCloseHotkey = false;
             this.SizeConstraints = new()
             {
-                // A fixed width, so everything inside can fill it; the height follows the content
-                MinimumSize = new System.Numerics.Vector2(290f, 0f),
-                MaximumSize = new System.Numerics.Vector2(290f, 600f)
+                // A fixed width, so everything inside can fill it; the height follows the content.
+                // Dalamud scales these with the global scale.
+                MinimumSize = new System.Numerics.Vector2(WindowWidth, 0f),
+                MaximumSize = new System.Numerics.Vector2(WindowWidth, 600f)
             };
 
             CraftingProcessor.SolverStarted += OnSolverStarted;
@@ -150,8 +216,12 @@ namespace Artisan.UI
         private void OnCraftFinished(Recipe? recipe, CraftState craft, StepState finalStep, bool cancelled)
         {
             _doNextCounter = 0;
+            // Nothing queued for this craft can still go off, and a delay left after its last action shouldn't hold up the next
+            P.CTM.Abort();
             // A cancelled craft says nothing about how long the game takes between crafts
             _finishedAt = cancelled ? 0 : Environment.TickCount64;
+            if (!cancelled)
+                CraftTiming.Save();
         }
 
         public void Dispose()
@@ -183,6 +253,7 @@ namespace Artisan.UI
 
         public override void Draw()
         {
+            using var content = Theme.WindowContent();
             try
             {
                 // Compact: nothing but the controls. Everything that only informs is left out.
@@ -258,7 +329,7 @@ namespace Artisan.UI
                 {
                     if (DangerButton(CraftingStrings.DisableEndurance))
                     {
-                        Endurance.ToggleEndurance(false);
+                        Endurance.StopByPlayer();
                         P.TM.Abort();
                         CraftingListFunctions.CLTM.Abort();
                         PreCrafting.Tasks.Clear();
@@ -327,12 +398,6 @@ namespace Artisan.UI
             var now = Environment.TickCount64;
             var elapsed = now - _estimateTickedAt;
             _estimateTickedAt = now;
-
-            if (_listIndex != CraftingListFunctions.CurrentIndex)
-            {
-                _listIndex = CraftingListFunctions.CurrentIndex;
-                _listIndexAt = now;
-            }
 
             // A long gap means the window wasn't being drawn, not that a second-long frame went by
             if (!_estimating || elapsed <= 0 || elapsed > 1000)
@@ -413,12 +478,16 @@ namespace Artisan.UI
         private void DrawStatusCard()
         {
             var hasSolver = (bool)CraftingProcessor.ActiveSolver;
+            if (!CraftingProcessor.Thinking)
+                _shownRec = CraftingProcessor.NextRec;
             var showRemaining = P.Config.CraftingX && Endurance.Enable;
             var listRun = CraftingListUI.Processing;
             // The estimate assumes Artisan is pressing the buttons; with the player doing it at their own
             // pace it means little, so semi-manual mode goes without
-            var timed = P.Config.AutoMode;
-            var showEta = timed && EstimatedRemaining > TimeSpan.Zero;
+            // Quick syntheses are the game's own doing, so the estimate holds for those in either mode
+            var timed = P.Config.AutoMode || OnlyQuickSynthLeft;
+            var showEta = timed && !_noTime && EstimatedRemaining > TimeSpan.Zero;
+            var quickOnItsOwn = !listRun && !showRemaining && Crafting.CurState == Crafting.State.QuickCraft && Crafting.QuickSynthState.Max > 0;
 
             // What the last craft looked like is kept on show in the gap before the next one, so the card
             // (and the window with it) stays the same size all the way through a run
@@ -432,7 +501,7 @@ namespace Artisan.UI
             var showSolver = _shownSolver.Length > 0;
             var step = _shownStep;
             var craft = _shownCraft;
-            if (!showSolver && !showRemaining && !listRun && !showEta)
+            if (!showSolver && !showRemaining && !listRun && !showEta && !quickOnItsOwn)
                 return;
 
             using var card = Widgets.Card("craftingStatus");
@@ -441,7 +510,7 @@ namespace Artisan.UI
             if (showSolver)
             {
                 // The row is always there, with a dash while there is nothing to recommend
-                var action = hasSolver ? CraftingProcessor.NextRec.Action : Skills.None;
+                var action = hasSolver ? _shownRec.Action : Skills.None;
                 var tight = new Vector2(ImGui.GetStyle().ItemSpacing.X, Theme.Px(2f));
                 var iconSize = ImGui.GetTextLineHeight() * 2f + tight.Y;
 
@@ -461,11 +530,7 @@ namespace Artisan.UI
                     SingleLine(action != Skills.None ? action.NameOfAction() : "-");
                 }
 
-                // One line, cut off rather than wrapped: the comment changes every step
-                var solver = _shownSolver;
-                if (hasSolver && CraftingProcessor.NextRec.Comment.Length > 0)
-                    solver += $" · {CraftingProcessor.NextRec.Comment}";
-                MutedLine(solver);
+                FittedLine(_shownSolver, Theme.TextMuted);
             }
 
             if (step is not null && craft is not null)
@@ -475,10 +540,11 @@ namespace Artisan.UI
 
                 Vital(CommonStrings.Progress, step.Progress, craft.CraftProgress, Theme.Success);
                 if (craft.CraftQualityMax > 0)
-                    Vital(RaphaelCacheStrings.Quality, step.Quality, craft.CraftQualityMax, Theme.Info);
+                    Vital(RaphaelCacheStrings.Quality, step.Quality, craft.CraftQualityMax, Theme.Info, _expected?.Quality);
                 // Durability turns red once another action or two would break the item
                 Vital(CommonStrings.Durability2, step.Durability, craft.CraftDurability, step.Durability <= 20 ? Theme.Danger : Theme.Warning);
                 Vital(CommonStrings.CP, step.RemainingCP, craft.StatCP, Theme.Accent);
+                DrawExpected(craft);
 
                 ImGui.Spacing();
             }
@@ -491,7 +557,11 @@ namespace Artisan.UI
             {
                 DrawRunCountdown(showEta);
             }
-            else if (showEta || (timed && showSolver))
+            else if (quickOnItsOwn)
+            {
+                DrawQuickSynthCountdown();
+            }
+            else if (!_noTime && (showEta || (timed && showSolver)))
             {
                 DrawCraftCountdown();
             }
@@ -504,7 +574,9 @@ namespace Artisan.UI
             _shownSolver = string.Empty;
             _shownStep = null;
             _shownCraft = null;
+            _expected = null;
             _shownMasterWarning = false;
+            _noTime = false; // a quick synthesis takes as long as it takes, whatever solver came before
         }
 
         /// <summary>Text on one line, cut off at the edge rather than wrapped, so its height never changes.</summary>
@@ -513,6 +585,41 @@ namespace Artisan.UI
             ImGui.PushTextWrapPos(-1f);
             ImGui.TextUnformatted(text);
             ImGui.PopTextWrapPos();
+        }
+
+        /// <summary>
+        ///     Text on one line that ends in "…" when it doesn't fit, so its height never changes; the whole of it
+        ///     shows on hover.
+        /// </summary>
+        private static void FittedLine(string text, Vector4 colour)
+        {
+            const string ellipsis = "…";
+            var room = ImGui.GetContentRegionAvail().X;
+            var shown = text;
+            if (ImGui.CalcTextSize(text).X > room)
+            {
+                // The longest start of the text that still fits with the ellipsis after it
+                var fit = room - ImGui.CalcTextSize(ellipsis).X;
+                int lo = 0, hi = text.Length;
+                while (lo < hi)
+                {
+                    var mid = (lo + hi + 1) / 2;
+                    if (ImGui.CalcTextSize(text[..mid]).X <= fit)
+                        lo = mid;
+                    else
+                        hi = mid - 1;
+                }
+                shown = text[..lo].TrimEnd() + ellipsis;
+            }
+
+            using (ImRaii.PushColor(ImGuiCol.Text, colour))
+                SingleLine(shown);
+            if (!ReferenceEquals(shown, text) && ImGui.IsItemHovered())
+            {
+                using (ImRaii.Tooltip())
+                using (ImRaii.TextWrapPos(ImGui.GetFontSize() * 35f))
+                    ImGui.TextUnformatted(text);
+            }
         }
 
         private static void MutedLine(string text)
@@ -555,7 +662,36 @@ namespace Artisan.UI
                 return;
 
             // The whole run, at the pace it is going
-            Countdown(left, total, total * (_perCraft * _pace + _gap) - _gap, hasEstimate);
+            // A run's first batch doesn't wait between, as nothing came before it
+            var whole = EnduranceQuickSynth
+                ? total * QuickEach + QuickSynthTiming.BatchesFor(total) * QuickSynthTiming.Batch - QuickSynthTiming.Between
+                : total * (_perCraft * Pace + Gap) - Gap;
+            Countdown(left, total, whole, hasEstimate);
+        }
+
+        /// <summary>
+        ///     A quick synthesis that isn't part of a list or a "craft X times" run (started by the player, or
+        ///     by Repeat Crafting with no count): which one of how many, and the time left on them.
+        /// </summary>
+        private void DrawQuickSynthCountdown()
+        {
+            var (cur, max) = Crafting.QuickSynthState;
+            Countdown(Math.Clamp(max - cur, 0, max), max, max * QuickEach + QuickSynthTiming.Tail, true);
+        }
+
+        /// <summary>Whether everything still to do is quick synthesis, with nothing for a solver (or the player) to craft.</summary>
+        private bool OnlyQuickSynthLeft
+        {
+            get
+            {
+                if (_estimating)
+                    return false;
+                if (CraftingListUI.Processing)
+                    return CraftingListUI.ScheduleFrom(CraftingListFunctions.CurrentIndex).SolvedCount == 0;
+                if (Endurance.Enable && P.Config.CraftingX)
+                    return EnduranceQuickSynth && Crafting.CurState == Crafting.State.QuickCraft;
+                return Crafting.CurState == Crafting.State.QuickCraft;
+            }
         }
 
         /// <summary>
@@ -565,7 +701,7 @@ namespace Artisan.UI
         private void DrawCraftCountdown()
         {
             var remaining = EstimatedRemaining;
-            var whole = _perCraft * _pace;
+            var whole = _perCraft * Pace;
             // The craft can turn out longer than first predicted; the bar is then simply full for a while
             var fraction = whole > TimeSpan.Zero ? Math.Clamp((float)(remaining / whole), 0f, 1f) : 0f;
             var time = remaining.TotalHours >= 1
@@ -583,7 +719,11 @@ namespace Artisan.UI
                 return;
 
             var left = Math.Clamp(total - CraftingListFunctions.CurrentIndex, 0, total);
-            Countdown(left, total, ListTimeFrom(0), hasEstimate);
+            // Nor does a list's, if it starts with a quick synthesis
+            var whole = ListTimeFrom(0);
+            if (CraftingListUI.ScheduleFrom(0).QuickCount > CraftingListUI.ScheduleFrom(1).QuickCount)
+                whole -= QuickSynthTiming.Between;
+            Countdown(left, total, whole, hasEstimate);
         }
 
         /// <param name="left">Crafts still to do, counting the one in progress.</param>
@@ -609,16 +749,71 @@ namespace Artisan.UI
         }
 
         /// <summary>One of the craft's numbers: its name, "now / most" at the right, and a slim bar underneath.</summary>
-        private static void Vital(string label, int value, int max, Vector4 colour)
+        private static void Vital(string label, int value, int max, Vector4 colour, int? ahead = null)
         {
             if (max <= 0)
                 return;
 
-            LabelledBar(label, $"{Math.Max(0, value)} / {max}", (float)value / max, colour);
+            LabelledBar(label, $"{Math.Max(0, value)} / {max}", (float)value / max, colour, ahead is { } a ? (float)a / max : null);
+        }
+
+        /// <summary>
+        ///     Where the solver's plan should take the craft: one line, the same height whatever it says, so the card
+        ///     doesn't jump about. The result is in words as well as colour; hovering explains it and gives the quality.
+        /// </summary>
+        private void DrawExpected(CraftState craft)
+        {
+            var (text, colour) = ExpectedText(craft, _expected);
+            var label = CraftingStrings.ExpectedResult;
+            var pos = ImGui.GetCursorScreenPos();
+            var width = ImGui.GetContentRegionAvail().X;
+            var textWidth = ImGui.CalcTextSize(text).X;
+
+            var draw = ImGui.GetWindowDrawList();
+            draw.PushClipRect(pos, new Vector2(pos.X + width - textWidth - Theme.Px(Theme.Space.Sm), pos.Y + ImGui.GetTextLineHeight()), true);
+            draw.AddText(pos, Theme.U32(Theme.TextMuted), label);
+            draw.PopClipRect();
+            draw.AddText(new Vector2(pos.X + width - textWidth, pos.Y), Theme.U32(colour), text);
+            ImGui.Dummy(new Vector2(width, ImGui.GetTextLineHeight()));
+
+            if (ImGui.IsItemHovered())
+            {
+                using (ImRaii.Tooltip())
+                using (ImRaii.TextWrapPos(ImGui.GetFontSize() * 25f))
+                {
+                    ImGui.TextUnformatted(CraftingStrings.ExpectedResultHelp);
+                    if (_expected is { } end && craft.CraftQualityMax > 0)
+                    {
+                        ImGui.Spacing();
+                        ImGui.TextUnformatted($"{RaphaelCacheStrings.Quality}: {end.Quality} / {craft.CraftQualityMax}");
+                    }
+                }
+            }
+        }
+
+        /// <summary>How the craft should end, in a few words, and the status colour that goes with it.</summary>
+        private static (string Text, Vector4 Colour) ExpectedText(CraftState craft, StepState? end)
+        {
+            if (end is null)
+                return ("-", Theme.TextMuted);
+
+            var hq = craft.CraftQualityMax > 0 ? Calculations.GetHQChance(end.Quality * 100.0 / craft.CraftQualityMax) : 100;
+            return Simulator.Status(craft, end) switch
+            {
+                Simulator.CraftStatus.FailedDurability or Simulator.CraftStatus.FailedMinQuality => (CraftingStrings.ExpectedFails, Theme.Danger),
+                Simulator.CraftStatus.SucceededMaxQuality => (CraftingStrings.ExpectedMaxQuality, Theme.Success),
+                Simulator.CraftStatus.SucceededSomeQuality => (string.Format(CraftingStrings.ExpectedHQ, hq), hq >= P.Config.MaxPercentage ? Theme.Success : Theme.Warning),
+                Simulator.CraftStatus.SucceededQ1 => (string.Format(CraftingStrings.ExpectedTier, 1), Theme.Warning),
+                Simulator.CraftStatus.SucceededQ2 => (string.Format(CraftingStrings.ExpectedTier, 2), Theme.Warning),
+                Simulator.CraftStatus.SucceededQ3 => (string.Format(CraftingStrings.ExpectedTier, 3), Theme.Success),
+                Simulator.CraftStatus.SucceededMetQualityReq => (CraftingStrings.ExpectedQualityMet, Theme.Success),
+                Simulator.CraftStatus.SucceededNoQualityReq => (CraftingStrings.ExpectedCompletes, Theme.Success),
+                _ => ("-", Theme.TextMuted),
+            };
         }
 
         /// <summary>A muted label at the left, a value at the right, and a slim bar underneath.</summary>
-        private static void LabelledBar(string label, string numbers, float fraction, Vector4? colour)
+        private static void LabelledBar(string label, string numbers, float fraction, Vector4? colour, float? ahead = null)
         {
             using var tight = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(ImGui.GetStyle().ItemSpacing.X, Theme.Px(3f)));
             var pos = ImGui.GetCursorScreenPos();
@@ -633,17 +828,24 @@ namespace Artisan.UI
             draw.AddText(new Vector2(pos.X + width - numbersWidth, pos.Y), Theme.U32(Theme.Text), numbers);
             ImGui.Dummy(new Vector2(width, ImGui.GetTextLineHeight()));
 
-            ThinBar(fraction, colour);
+            ThinBar(fraction, colour, ahead);
             ImGui.Dummy(new Vector2(0, Theme.Px(2f)));
         }
 
         /// <summary>A slim progress bar across the available width, in the accent gradient unless given a colour.</summary>
-        private static void ThinBar(float fraction, Vector4? colour = null)
+        /// <remarks><paramref name="ahead"/>, if given, is where the bar should get to: drawn as a fainter fill beyond the real one.</remarks>
+        private static void ThinBar(float fraction, Vector4? colour = null, float? ahead = null)
         {
             var pos = ImGui.GetCursorScreenPos();
             var size = new Vector2(ImGui.GetContentRegionAvail().X, Theme.Px(5f));
             var draw = ImGui.GetWindowDrawList();
             draw.AddRectFilled(pos, pos + size, Theme.U32(Theme.Input), size.Y / 2f);
+            if (ahead is { } a && a > fraction)
+            {
+                draw.PushClipRect(pos, pos + new Vector2(size.X * Math.Clamp(a, 0f, 1f), size.Y), true);
+                draw.AddRectFilled(pos, pos + size, Theme.U32((colour ?? Theme.Accent) with { W = 0.35f }), size.Y / 2f);
+                draw.PopClipRect();
+            }
             var fill = size.X * Math.Clamp(fraction, 0f, 1f);
             if (fill > 0f)
             {
@@ -689,35 +891,54 @@ namespace Artisan.UI
         private void OnSolverStarted(Lumina.Excel.Sheets.Recipe recipe, SolverRef solver, CraftState craft, StepState initialStep)
         {
             _estimating = false;
+            _expected = null;
             if (!solver)
                 return;
 
             // How long the game took to get from the last craft to this one
             if (_finishedAt != 0)
             {
-                var gap = Environment.TickCount64 - _finishedAt;
-                // Longer than this and something else was going on: repairs, food, a retainer trip
-                if (gap is > 0 and < 30_000)
-                    _gap += (TimeSpan.FromMilliseconds(gap) - _gap) * 0.5;
+                CraftTiming.LearnGap(Environment.TickCount64 - _finishedAt);
                 _finishedAt = 0;
             }
 
-            try
+            _noTime = solver.IsType<ExpertSolver>();
+            if (_noTime)
             {
-                _perCraft = SolverUtils.EstimateCraftTime(solver.Clone()!, craft, initialStep.Quality);
-            }
-            catch
-            {
+                ++_craftGeneration; // nor is any estimate from an earlier craft wanted
                 return;
             }
 
-            _perCraftRecipe = recipe.RowId;
-            var count = P.Config.CraftingX && Endurance.Enable ? P.Config.CraftX : 1;
-            _craftsAfterThis = Math.Max(0, count - 1);
-            _currentRemaining = _perCraft * _pace;
+            // Copied here, before the solver is first asked anything
+            var copy = solver.Clone()!;
+            var generation = ++_craftGeneration;
+            var quality = initialStep.Quality;
+            var rowId = recipe.RowId;
+            _haveStepEstimate = false;
             _activeMs = 0;
             _stepPredicted = TimeSpan.Zero;
-            _estimating = true;
+            InBackground(() => SolverUtils.EstimateCraftTime(copy, craft, quality), perCraft =>
+            {
+                if (generation != _craftGeneration)
+                    return;
+                _perCraft = perCraft;
+                _perCraftRecipe = rowId;
+                var count = P.Config.CraftingX && Endurance.Enable ? P.Config.CraftX : 1;
+                _craftsAfterThis = Math.Max(0, count - 1);
+                if (!_haveStepEstimate) // a step's estimate, from where the craft really is, beats this one
+                    _currentRemaining = _perCraft * Pace;
+                _estimating = true;
+            });
+        }
+
+        /// <summary>Works something out off the game thread, then hands the answer over on the game thread. Failures are dropped.</summary>
+        private static void InBackground<T>(Func<T> work, Action<T> done)
+        {
+            SolverThreads.Run(work).ContinueWith(t =>
+            {
+                if (t.IsCompletedSuccessfully)
+                    Svc.Framework.RunOnFrameworkThread(() => done(t.Result));
+            }, TaskScheduler.Default);
         }
 
         private void OnSolverFailed(Lumina.Excel.Sheets.Recipe recipe, string reason)
@@ -733,31 +954,40 @@ namespace Artisan.UI
         /// </summary>
         private void UpdateEstimate(SolverRef solver, CraftState craft, StepState step, Skills action)
         {
-            if (!_estimating)
-                return;
+            // The expert solver's crafts get no time (see _noTime), but where they should end is still worth showing
+            var timed = !_noTime;
+            if (timed)
+            {
+                if (_estimating && _stepPredicted > TimeSpan.Zero && _activeMs > 0)
+                {
+                    CraftTiming.LearnPace(_activeMs / _stepPredicted.TotalMilliseconds);
+                }
+                _activeMs = 0;
+                _stepPredicted = SolverUtils.ActionDuration(action);
+            }
 
-            if (_stepPredicted > TimeSpan.Zero && _activeMs > 0)
+            // Copied now, between the solver answering for this step and being asked about the next. Until the answer
+            // is back, or if working it out fails, the countdown and the expected result stay as they were.
+            var copy = solver.Clone()!;
+            var craftGeneration = _craftGeneration;
+            var generation = ++_stepGeneration;
+            InBackground(() => SolverUtils.PlayOut(copy, craft, step, action), result =>
             {
-                // One odd step (a hitch, a frame the window wasn't drawn) shouldn't swing the pace
-                var sample = Math.Clamp(_activeMs / _stepPredicted.TotalMilliseconds, 0.5, 2.5);
-                _pace += (sample - _pace) * 0.2;
-            }
-            _activeMs = 0;
-            _stepPredicted = SolverUtils.ActionDuration(action);
-
-            try
-            {
-                _currentRemaining = SolverUtils.EstimateRemainingTime(solver.Clone()!, craft, step, action) * _pace;
-            }
-            catch
-            {
-                // Keep counting down what was there
-            }
+                if (craftGeneration != _craftGeneration || generation != _stepGeneration)
+                    return;
+                _expected = result.Final;
+                if (timed)
+                {
+                    _currentRemaining = result.Time * Pace;
+                    _haveStepEstimate = true;
+                }
+            });
         }
 
         private void OnSolverFinished(Lumina.Excel.Sheets.Recipe? recipe, SolverRef solver, CraftState craft, StepState finalStep)
         {
             _estimating = false;
+            ++_craftGeneration; // estimates still being worked out are for a craft that's over
         }
 
         private void OnRecommendationReady(Lumina.Excel.Sheets.Recipe? recipe, SolverRef solver, CraftState craft, StepState step, Solver.Recommendation recommendation)
@@ -768,15 +998,29 @@ namespace Artisan.UI
             }
             UpdateEstimate(solver, craft, step, recommendation.Action);
             ShowRecommendation(recommendation.Action);
-            if (P.Config.AutoMode || Endurance.IPCOverride || _doNextCounter > 1)
+            // The do-next count has already gone down for the step this is for (the first of them was pressed by hand)
+            if (P.Config.AutoMode || Endurance.IPCOverride || _doNextCounter > 0)
             {
                 Svc.Log.Debug($"{_doNextCounter} donext");
+
+                // Pressed only while this step is waiting for an action. While one is going off the game would queue it
+                // up for the step after; and if something else was used instead (a Material Miracle by hand, say), the
+                // craft is past this step and it's out of date, so it's dropped rather than landing a step late.
+                var forStep = step;
+                var action = recommendation.Action;
                 if (!P.Config.ReplicateMacroDelay)
                     P.CTM.DelayNext(P.Config.AutoDelay);
-                P.CTM.Enqueue(() => Crafting.CurState == Crafting.State.InProgress, 3000, true, "WaitForStateToUseAction");
-                P.CTM.Enqueue(() => ActionManagerEx.UseSkill(recommendation.Action));
+                // Steps are records, so this is by reference: the next craft's first step can equal this one in every value
+                P.CTM.Enqueue(() => !ReferenceEquals(Crafting.CurStep, forStep) || Crafting.CurState == Crafting.State.InProgress, 3000, true, "WaitForStateToUseAction");
+                P.CTM.Enqueue(() =>
+                {
+                    // Out of date, or the player has since turned off whatever was pressing actions for them
+                    if (!ReferenceEquals(Crafting.CurStep, forStep) || !(P.Config.AutoMode || Endurance.IPCOverride || _doNextCounter > 0))
+                        return true;
+                    return Crafting.CurState == Crafting.State.InProgress && ActionManagerEx.UseSkill(action);
+                }, "UseRecommendedAction");
                 if (P.Config.ReplicateMacroDelay)
-                    P.CTM.DelayNext(Calculations.ActionIsLengthyAnimation(recommendation.Action) ? 3000 : 2000);
+                    P.CTM.DelayNext(Calculations.ActionIsLengthyAnimation(action) ? 3000 : 2000);
             }
         }
     }

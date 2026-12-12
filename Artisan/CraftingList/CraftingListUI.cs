@@ -1,5 +1,6 @@
 ﻿using Artisan.Autocraft;
 using Artisan.CraftingLogic;
+using Artisan.CraftingLogic.Solvers;
 using Artisan.GameInterop;
 using Artisan.IPC;
 using Artisan.RawInformation;
@@ -19,7 +20,8 @@ namespace Artisan.CraftingLists
     internal partial class CraftingListUI
     {
         public static unsafe InventoryManager* invManager = InventoryManager.Instance();
-        public static ConcurrentDictionary<Recipe, bool> CraftableItems = new();
+        /// <summary>Whether each recipe (by ID, as its row isn't the same in another language) can be crafted from what's held.</summary>
+        public static ConcurrentDictionary<uint, bool> CraftableItems = new();
         internal static NewCraftingList selectedList = new();
         public static bool Processing;
         public static uint CurrentProcessedItem;
@@ -28,6 +30,7 @@ namespace Artisan.CraftingLists
         public static int CurrentProcessedItemListCount;
         public static void StartList()
         {
+            Knightshopper.Cancel();
             CraftingListFunctions.Materials = null;
             CraftingListFunctions.CurrentIndex = 0;
             // Forget the last run's item, so a list that starts with the same one counts from 1 again
@@ -52,73 +55,149 @@ namespace Artisan.CraftingLists
 
 
             BuildSchedule();
+            QuickSynthTiming.RunStarted();
             Processing = true;
             Endurance.ToggleEndurance(false);
         }
 
-        /// <summary>How long one quick synthesis takes, with the pause before the next.</summary>
-        internal static readonly TimeSpan QuickSynthDuration = TimeSpan.FromSeconds(3);
+        /// <summary>
+        ///     Whether a recipe set to quick synth will be: it has to have been crafted once. One that hasn't is
+        ///     crafted normally the first time (with the Progress Only Solver, if that's set) and quick
+        ///     synthesised after that.
+        /// </summary>
+        internal static (bool Quick, bool FirstIsNormal) QuickSynthPlan(Recipe recipe, bool wantsQuickSynth)
+        {
+            if (!wantsQuickSynth || !recipe.CanQuickSynth)
+                return (false, false);
+            return (true, !P.ri.HasRecipeCrafted(recipe.RowId));
+        }
 
         // What is still to come from each position in the list onwards, as predicted when the list started.
         // Entry i covers the crafts at i and after it; the last entry is the end of the list, with nothing left.
-        private static (TimeSpan[] Solved, int[] SolvedCount, TimeSpan[] Quick) schedule = ([TimeSpan.Zero], [0], [TimeSpan.Zero]);
+        // Batches counts the quick synthesis batches starting at or after each position, each costing time to
+        // get going and to close on top of its syntheses.
+        private static (TimeSpan[] Solved, int[] SolvedCount, int[] QuickCount, int[] Batches) schedule = ([TimeSpan.Zero], [0], [0], [0]);
 
-        /// <summary>Predicts every craft in the list once, so the time left can be read off as the list goes.</summary>
+        private static int scheduleGeneration;
+
+        /// <summary>
+        ///     Predicts every craft in the list once, so the time left can be read off as the list goes. How many of
+        ///     each kind of craft there are is known straight away; the times follow once they're worked out.
+        /// </summary>
         internal static void BuildSchedule()
         {
-            var items = selectedList.ExpandedList;
-            var solved = new TimeSpan[items.Count + 1];
-            var solvedCount = new int[items.Count + 1];
-            var quick = new TimeSpan[items.Count + 1];
+            var items = selectedList.ExpandedList.ToArray();
 
-            // Null for a recipe that will be quick synthesised
-            var durations = new Dictionary<uint, TimeSpan?>();
-            for (var i = items.Count - 1; i >= 0; i--)
+            // Each craft's timer, null for one that will be quick synthesised. A recipe's first craft can differ
+            // from the rest: one set to quick synth but never crafted is crafted normally the first time.
+            var timers = new Dictionary<(uint, bool), Func<TimeSpan>?>();
+            var keys = new (uint, bool)[items.Length];
+            var seen = new HashSet<uint>();
+            for (var i = 0; i < items.Length; i++)
             {
-                if (!durations.TryGetValue(items[i], out var duration))
-                    durations[items[i]] = duration = PredictedDuration(items[i]);
+                keys[i] = (items[i], seen.Add(items[i]));
+                if (!timers.ContainsKey(keys[i]))
+                    timers[keys[i]] = PredictedDuration(keys[i].Item1, keys[i].Item2);
+            }
 
-                (solved[i], solvedCount[i], quick[i]) = (solved[i + 1], solvedCount[i + 1], quick[i + 1]);
-                if (duration is { } time)
+            var generation = ++scheduleGeneration;
+            schedule = LayOutSchedule(items, Array.ConvertAll(keys, k => timers[k] is null ? null : (TimeSpan?)TimeSpan.Zero));
+
+            SolverThreads.Run(() =>
+            {
+                var times = new Dictionary<(uint, bool), TimeSpan?>();
+                foreach (var (key, timer) in timers)
+                {
+                    if (generation != scheduleGeneration)
+                        return schedule;
+                    try
+                    {
+                        times[key] = timer?.Invoke();
+                    }
+                    catch
+                    {
+                        times[key] = TimeSpan.Zero;
+                    }
+                }
+                return LayOutSchedule(items, Array.ConvertAll(keys, k => times[k]));
+            }).ContinueWith(t => Svc.Framework.RunOnFrameworkThread(() =>
+            {
+                if (generation == scheduleGeneration)
+                    schedule = t.Result;
+            }), System.Threading.Tasks.TaskContinuationOptions.OnlyOnRanToCompletion);
+        }
+
+        /// <param name="each">How long each craft takes, null for a quick synthesis.</param>
+        private static (TimeSpan[] Solved, int[] SolvedCount, int[] QuickCount, int[] Batches) LayOutSchedule(uint[] items, TimeSpan?[] each)
+        {
+            var solved = new TimeSpan[items.Length + 1];
+            var solvedCount = new int[items.Length + 1];
+            var quick = new int[items.Length + 1];
+            var batches = new int[items.Length + 1];
+
+            // A batch is a run of the same recipe quick synthesised one after another, up to the most one can be
+            var startsBatch = new bool[items.Length];
+            var run = 0;
+            for (var i = 0; i < items.Length; i++)
+            {
+                if (each[i] is not null)
+                {
+                    run = 0;
+                    continue;
+                }
+                var continues = run > 0 && items[i - 1] == items[i] && run < QuickSynthTiming.MaxPerBatch;
+                run = continues ? run + 1 : 1;
+                startsBatch[i] = !continues;
+            }
+
+            for (var i = items.Length - 1; i >= 0; i--)
+            {
+                (solved[i], solvedCount[i], quick[i], batches[i]) = (solved[i + 1], solvedCount[i + 1], quick[i + 1], batches[i + 1]);
+                if (each[i] is { } time)
                 {
                     solved[i] += time;
                     solvedCount[i]++;
                 }
                 else
-                    quick[i] += QuickSynthDuration;
+                    quick[i]++;
+                if (startsBatch[i])
+                    batches[i]++;
             }
 
-            schedule = (solved, solvedCount, quick);
+            return (solved, solvedCount, quick, batches);
         }
 
-        private static TimeSpan? PredictedDuration(uint recipeId)
+        /// <param name="first">Whether this is the recipe's first craft in the list.</param>
+        private static Func<TimeSpan>? PredictedDuration(uint recipeId, bool first)
         {
             try
             {
                 var recipe = LuminaSheets.RecipeSheet[recipeId];
                 var options = selectedList.Recipes.FirstOrDefault(x => x.ID == recipeId)?.ListItemOptions;
-                if ((options?.NQOnly ?? false) && recipe.CanQuickSynth && P.ri.HasRecipeCrafted(recipeId))
+                var (quick, firstIsNormal) = QuickSynthPlan(recipe, options?.NQOnly ?? false);
+                if (quick && !(first && firstIsNormal))
                     return null;
 
-                return GetCraftDuration(recipeId, false);
+                return PrepareCraftDuration(recipeId, progressOnly: quick && P.Config.ProgressOnlyToUnlockQuickSynth);
             }
             catch
             {
-                return TimeSpan.Zero;
+                return () => TimeSpan.Zero;
             }
         }
 
         /// <summary>
         ///     What is left of the list from <paramref name="index"/> onwards: the predicted time of the crafts a
-        ///     solver will run and how many of those there are, and the time the quick syntheses will take.
+        ///     solver will run and how many of those there are, how many quick syntheses there are, and in how
+        ///     many batches.
         /// </summary>
-        internal static (TimeSpan Solved, int SolvedCount, TimeSpan Quick) ScheduleFrom(int index)
+        internal static (TimeSpan Solved, int SolvedCount, int QuickCount, int Batches) ScheduleFrom(int index)
         {
             if (schedule.Solved.Length != selectedList.ExpandedList.Count + 1)
                 BuildSchedule();
 
             index = Math.Clamp(index, 0, schedule.Solved.Length - 1);
-            return (schedule.Solved[index], schedule.SolvedCount[index], schedule.Quick[index]);
+            return (schedule.Solved[index], schedule.SolvedCount[index], schedule.QuickCount[index], schedule.Batches[index]);
         }
 
         public static TimeSpan GetListTimer(NewCraftingList selectedList)
@@ -137,11 +216,22 @@ namespace Artisan.CraftingLists
                     if (item.ListItemOptions.Skipping) continue;
 
                     var count = item.Quantity;
-                    var duration = GetCraftDuration(item.ID, item.ListItemOptions.NQOnly);
+                    if (count <= 0)
+                        continue;
+
+                    // Quick synthesised, but only once the recipe's been crafted: the first can be a normal craft
+                    var (quick, firstIsNormal) = QuickSynthPlan(LuminaSheets.RecipeSheet[item.ID], item.ListItemOptions.NQOnly);
+                    var normal = !quick ? count : firstIsNormal ? 1 : 0;
+                    var quickCount = count - normal;
+                    output += QuickSynthTiming.Item * quickCount + QuickSynthTiming.Batch * QuickSynthTiming.BatchesFor(quickCount);
+                    if (normal == 0)
+                        continue;
+
+                    var duration = GetCraftDuration(item.ID, false, progressOnly: quick && P.Config.ProgressOnlyToUnlockQuickSynth);
                     if (duration == TimeSpan.Zero)
                         output = TimeSpan.Zero;
                     else
-                        output = output.Add(duration * count).Add(TimeSpan.FromSeconds(count));
+                        output += (duration * CraftTiming.Pace + CraftTiming.Gap) * normal;
                 }
 
                 return output;
@@ -152,18 +242,28 @@ namespace Artisan.CraftingLists
             }
         }
 
-        public static TimeSpan GetCraftDuration(uint recipeId, bool qs)
+        /// <param name="progressOnly">Time it as crafted with the Progress Only Solver, whatever solver it's set to.</param>
+        public static TimeSpan GetCraftDuration(uint recipeId, bool qs, bool progressOnly = false)
         {
             if (qs)
-                return TimeSpan.FromSeconds(2);
+                return QuickSynthTiming.Item;
 
+            return PrepareCraftDuration(recipeId, progressOnly)();
+        }
+
+        /// <summary>Reads what it needs from the game now; the returned timer can then be run on any thread.</summary>
+        private static Func<TimeSpan> PrepareCraftDuration(uint recipeId, bool progressOnly)
+        {
             var recipe = LuminaSheets.RecipeSheet[recipeId];
             var config = P.Config.RecipeConfigs.GetValueOrDefault(recipe.RowId) ?? new();
             var stats = CharacterStats.GetBaseStatsForClassHeuristic((Job)((uint)Job.CRP + recipe.CraftType.RowId));
             stats.AddConsumables(new(config.RequiredFood, config.RequiredFoodHQ), new(config.RequiredPotion, config.RequiredPotionHQ), CharacterInfo.FCCraftsmanshipbuff);
             var craft = Crafting.BuildCraftStateForRecipe(stats, (Job)((uint)Job.CRP + recipe.CraftType.RowId), recipe);
-            var solver = CraftingProcessor.GetSolverForRecipe(config, craft).CreateSolver(craft);
-            return solver is null ? TimeSpan.Zero : SolverUtils.EstimateCraftTime(solver, craft, 0);
+            var desc = progressOnly && CraftingProcessor.FindSolver(craft, typeof(ProgressOnlySolverDefinition).FullName!, 0) is { } unlock
+                ? unlock
+                : CraftingProcessor.GetSolverForRecipe(config, craft);
+            var solver = desc.CreateSolver(craft);
+            return () => solver is null ? TimeSpan.Zero : SolverUtils.EstimateCraftTime(solver, craft, 0);
         }
 
         public static void AddAllSubcrafts(Recipe SelectedRecipe, NewCraftingList selectedList, int amounts = 1, int loops = 1)
@@ -206,7 +306,7 @@ namespace Artisan.CraftingLists
 
         public static unsafe bool CheckForIngredients(Recipe recipe, bool fetchFromCache = true, bool checkRetainer = false)
         {
-            if (fetchFromCache && CraftableItems.TryGetValue(recipe, out bool canCraft)) return canCraft;
+            if (fetchFromCache && CraftableItems.TryGetValue(recipe.RowId, out bool canCraft)) return canCraft;
 
             foreach (var value in recipe.Ingredients().Where(x => x.Item.RowId != 0 && x.Amount > 0))
             {
@@ -219,7 +319,7 @@ namespace Artisan.CraftingLists
 
                     if (value.Amount > inventoryCount)
                     {
-                        CraftableItems[recipe] = false;
+                        CraftableItems[recipe.RowId] = false;
                         return false;
                     }
                 }
@@ -230,7 +330,7 @@ namespace Artisan.CraftingLists
 
             }
 
-            CraftableItems[recipe] = true;
+            CraftableItems[recipe.RowId] = true;
             return true;
         }
 

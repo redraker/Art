@@ -190,10 +190,11 @@ public static unsafe class Crafting
                     var wksRow = GenericHelpers.FindRow<WKSMissionToDoEvalutionRefin>(x => x.RowId == recipe.CollectableMetadata.RowId);
                     if (wksRow != null)
                     {
-                        var scale = res.LevelTable.Quality * ((double)res.Recipe.QualityFactor / 100) / 1000;
-                        res.CraftQualityMin1 = (int)Math.Floor(wksRow.Value.Unknown0 * scale) * 10;
-                        res.CraftQualityMin2 = (int)Math.Floor(wksRow.Value.Unknown1 * scale) * 10;
-                        res.CraftQualityMin3 = (int)Math.Floor(wksRow.Value.Unknown2 * scale) * 10;
+                        // Percent of max quality, to the nearest 10 below. Whole numbers: floats can land a whole 10 short
+                        var quality = (long)res.LevelTable.Quality * res.Recipe.QualityFactor;
+                        res.CraftQualityMin1 = (int)(wksRow.Value.Unknown0 * quality / 100_000) * 10;
+                        res.CraftQualityMin2 = (int)(wksRow.Value.Unknown1 * quality / 100_000) * 10;
+                        res.CraftQualityMin3 = (int)(wksRow.Value.Unknown2 * quality / 100_000) * 10;
                     }
                     break;
                 // Check for any other Generic Collectable
@@ -225,6 +226,9 @@ public static unsafe class Crafting
 
         return res;
     }
+
+    /// <summary>When to let go of the craft that just ended, or 0.</summary>
+    private static long _clearCraftAt;
 
     public static void Update()
     {
@@ -263,6 +267,11 @@ public static unsafe class Crafting
             State.QuickCraft => TransitionFromQuickCraft(),
             _ => TransitionFromInvalid()
         };
+        if (_clearCraftAt != 0 && Environment.TickCount64 >= _clearCraftAt)
+        {
+            _clearCraftAt = 0;
+            CurCraft = null; // a craft that has started since cancelled this when it set its own
+        }
         if (newState != CurState)
         {
             Svc.Log.Debug($"Transition: {CurState} -> {newState}");
@@ -373,19 +382,18 @@ public static unsafe class Crafting
             return State.InvalidState; // failed to find recipe, bail out...
 
         var canHQ = CurRecipe.Value.CanHq;
+        _clearCraftAt = 0;
         CurCraft = BuildCraftStateForRecipe(CharacterStats.GetCurrentStats(), CharacterInfo.JobID, CurRecipe!.Value);
         if (CurCraft != null)
         {
             CurCraft.InitialQuality = InitialQuality;
+            if (CurCraft.MissionHasSteadyHand)
+                CurCraft.CurrentSteadyHandCharges = SteadyHandCharges();
             if (P.Config.RecipeConfigs.TryGetValue(CurRecipe.Value.RowId, out var rc))
             {
                 Svc.Log.Debug($"Checking for delins");
                 if (CurCraft.Specialist && !EnoughDelinsForCraft(rc, CurCraft, out _) && !rc.CurrentSolverType.Contains("Raphael"))
                     CurCraft.Specialist = false;
-
-                Svc.Log.Debug("Updating Steady Hand Charges");
-                if (CurCraft.MissionHasSteadyHand)
-                    CurCraft.CurrentSteadyHandCharges = SteadyHandCharges();
 
                 var raphConfig = RaphaelCache.GetRaphConfig(CurCraft, true);
                 if (rc.CurrentSolverType.Contains("Raphael") && !RaphaelCache.HasSolution(CurCraft, raphConfig, out _))
@@ -461,6 +469,15 @@ public static unsafe class Crafting
         {
             // action was executed, but we might not have correct statuses yet
             var step = BuildStepState(synthWindow, _predictedNextStep, CurCraft);
+            // Material Miracle runs on a clock the simulator can only guess at, so its time left never matches the
+            // prediction exactly: it can run out partway through an action the simulator thought it would last, or still
+            // show for a moment after the simulator thought it had gone. The game's figures are the right ones. Except straight after Material Miracle itself, whose buff may
+            // simply not have shown up yet: that waits for it as before.
+            if (step.MaterialMiracleActive || _predictedNextStep.PrevComboAction != Skills.MaterialMiracle)
+            {
+                _predictedNextStep.MaterialMiracleActive = step.MaterialMiracleActive;
+                _predictedNextStep.MaterialMiracleSecondsLeft = step.MaterialMiracleSecondsLeft;
+            }
             if (step != _predictedNextStep)
             {
                 if (DateTime.Now <= _predictionDeadline)
@@ -473,7 +490,7 @@ public static unsafe class Crafting
                     $"     had {CurStep}\n" +
                     $"expected {_predictedNextStep}\n" +
                     $"     got {step}\n" +
-                    $"   stats Craft:{CharacterInfo.Craftsmanship}, Control:{CharacterInfo.Control}, CP:{CharacterInfo.CurrentCP}/{CharacterInfo.MaxCP}, crafting #{CurRecipe?.RowId} '{CurRecipe?.ItemResult.Value.Name.ToDalamudString()}'");
+                    $"   stats Craft:{CharacterInfo.Craftsmanship}, Control:{CharacterInfo.Control}, CP:{CharacterInfo.CurrentCP}/{CharacterInfo.MaxCP}, crafting #{CurRecipe?.RowId} '{CurRecipe?.ItemResult.Localized().Name.ToDalamudString()}'");
             }
             CurStep = step;
             _predictedNextStep = null;
@@ -492,8 +509,9 @@ public static unsafe class Crafting
         _predictedNextStep = null;
         _predictionDeadline = default;
         CurRecipe = null;
-        P.TM.DelayNext(200);
-        P.TM.Enqueue(() => CurCraft = null);
+        // Kept a moment longer for whatever still looks at the craft that just ended; cleared in Update, not through a
+        // task queue that something else might abort
+        _clearCraftAt = Environment.TickCount64 + 200;
         CurStep = null;
         IsTrial = false;
         return Svc.Condition[ConditionFlag.PreparingToCraft] ? State.IdleBetween : State.IdleNormal;

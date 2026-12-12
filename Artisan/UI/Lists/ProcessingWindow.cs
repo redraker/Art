@@ -38,6 +38,7 @@ namespace Artisan.UI
 
         public unsafe override void Draw()
         {
+            using var content = Theme.WindowContent();
             try
             {
                 if (!CraftingListUI.Processing)
@@ -98,7 +99,7 @@ namespace Artisan.UI
         /// <summary>The item being crafted: its icon, with a caption and its name beside it.</summary>
         private static void DrawCurrentItem()
         {
-            var item = LuminaSheets.RecipeSheet[CraftingListUI.CurrentProcessedItem].ItemResult.Value;
+            var item = LuminaSheets.RecipeSheet[CraftingListUI.CurrentProcessedItem].ItemResult.Localized();
             var name = item.Name.ToDalamudString().ToString();
 
             var iconSize = Theme.Row(IconSize, Theme.TextLines(2));

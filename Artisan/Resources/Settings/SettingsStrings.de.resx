@@ -190,9 +190,6 @@
   <data name="HideQuestHelper" xml:space="preserve">
     <value>Questhelfer ausblenden</value>
   </data>
-  <data name="IfDisabledEachCraftWillStartWith" xml:space="preserve">
-    <value>Wenn deaktiviert, beginnt jede Herstellung mit [s!MuscleMemory].</value>
-  </data>
   <data name="IfEnabledYouWillHaveToClick" xml:space="preserve">
     <value>Wenn aktiviert, musst du für jeden Gegenstand auf eine Schaltfläche klicken, um seinen Preis abzurufen.</value>
   </data>
@@ -209,13 +206,13 @@
     <value>Um Artisans Hervorhebungen für manuelle Empfehlungen zu nutzen, lege bitte jede freigeschaltete Handwerksaktion in einem sichtbaren Kommandomenü ab.</value>
   </data>
   <data name="Language" xml:space="preserve">
-    <value>Sprache</value>
+    <value>Sprache von Artisan</value>
   </data>
   <data name="LanguageAutomatic" xml:space="preserve">
     <value>Automatisch (Dalamud folgen)</value>
   </data>
   <data name="LanguageHelp" xml:space="preserve">
-    <value>Ändert die Sprache von Artisans Texten, einschließlich der angezeigten Namen von Gegenständen, Aktionen und Rezepten. Einige direkt aus dem Spiel gelesene Namen richten sich weiterhin nach deinem Spielclient.</value>
+    <value>Ändert die Sprache von Artisans eigenen Texten, z. B. Menüs und Einstellungen.</value>
   </data>
   <data name="LockCurrentMiniMenuPosition" xml:space="preserve">
     <value>Aktuelle Position des Mini-Menüs sperren</value>
@@ -359,9 +356,6 @@
   <data name="StandardRecipeSolverSettings" xml:space="preserve">
     <value>Einstellungen des Standard-Rezept-Solvers</value>
   </data>
-  <data name="StartCraftsWithSReflect" xml:space="preserve">
-    <value>Herstellungen mit [s!Reflect] beginnen</value>
-  </data>
   <data name="STricksOfTradeWillBeUsedRegardlessWhen" xml:space="preserve">
     <value>[s!TricksOfTrade] wird unabhängig davon verwendet, wenn es optimal ist.</value>
   </data>
@@ -391,9 +385,6 @@
   </data>
   <data name="ThisSettingWillDelayEachAutomaticAction" xml:space="preserve">
     <value>Diese Einstellung verzögert jede automatische Aktion so, als würdest du ein Spielmakro mit &lt;wait.2&gt; oder &lt;wait.3&gt; verwenden. Ist sie deaktiviert, kannst du manuell festlegen, wie lange Artisan nach jeder Aktion warten soll.</value>
-  </data>
-  <data name="ThisTendsToBeMoreFavourableFor" xml:space="preserve">
-    <value>Dies ist tendenziell günstiger für Rezepte mit geringerer Belastbarkeit.</value>
   </data>
   <data name="ThisWillSwitchTheStandardSolverOver" xml:space="preserve">
     <value>Dadurch wechselt der Standard-Solver für die Dauer des Buffs zum Experten-Solver. Wundermaterial ist ein zeitlich begrenzter Buff, kein dauerhafter mit Stapeln; beim Simulieren von Rezepten mit dem Standard-Solver wird anhand der Animationslänge jeder Aktion geschätzt, wie lange der Buff anhält.</value>
@@ -460,5 +451,89 @@
   </data>
   <data name="UISpacingDense" xml:space="preserve">
     <value>Dicht</value>
+  </data>
+  <data name="ShowPatchNotesAfterUpdate" xml:space="preserve">
+    <value>Patchnotes nach einem Update anzeigen</value>
+  </data>
+  <data name="ShowPatchNotesAfterUpdateHelp" xml:space="preserve">
+    <value>Öffnet das Fenster „{0}“, wenn Artisan nach einem Update mit neuen Hinweisen zum ersten Mal geladen wird. Du kannst es jederzeit selbst über den Knopf unten in der Seitenleiste öffnen.</value>
+  </data>
+  <data name="ProgressOnlyToUnlockQuickSynth" xml:space="preserve">
+    <value>Nur-Fortschritt-Solver zum Freischalten der Schnellsynthese verwenden</value>
+  </data>
+  <data name="ProgressOnlyToUnlockQuickSynthHelp" xml:space="preserve">
+    <value>Wurde etwas, das per Schnellsynthese hergestellt werden soll (in einer Herstellungsliste oder in {0} mit aktiviertem „{1}“), noch nie hergestellt, wird die erste Herstellung mit dem Nur-Fortschritt-Solver statt mit dem dafür gewählten Solver durchgeführt, und der Rest per Schnellsynthese.</value>
+  </data>
+  <data name="HighlightMissingCrystals" xml:space="preserve">
+    <value>Kristalle hervorheben, von denen du nicht genug hast</value>
+  </data>
+  <data name="HighlightMissingCrystalsHelp" xml:space="preserve">
+    <value>Zeigt im Handwerker-Notizbuch einen Rahmen um einen Kristall an, wenn du für das ausgewählte Rezept nicht genug davon hast.</value>
+  </data>
+  <data name="StandardSolverLookahead" xml:space="preserve">
+    <value>Herstellungen vorausplanen</value>
+  </data>
+  <data name="StandardSolverLookaheadHelp" xml:space="preserve">
+    <value>Der Solver plant die ganze Herstellung voraus, ähnlich wie Raphael, aber schnell genug, um während des Herstellens zu laufen: Er sucht die Rotation, die mit den wenigsten Schritten die meiste Qualität erreicht, nimmt dabei normale Zustände an und plant neu, sobald ein Zustand etwas ändert. Außerdem vergleicht er jede andere mögliche Aktion mit seinen üblichen Regeln und behält, was am besten abschließt. Deaktiviere dies, um nur nach den Regeln des Solvers vorzugehen.</value>
+  </data>
+  <data name="ExpertSolverLookahead" xml:space="preserve">
+    <value>Mit zufälligen Zuständen vorausschauen</value>
+  </data>
+  <data name="ExpertSolverLookaheadHelp" xml:space="preserve">
+    <value>Vor jeder Aktion spielt der Solver den Rest der Herstellung viele Male durch. Die Zustände werden dabei so zufällig gewürfelt, wie es bei Expertenrezepten geschieht, und alle späteren Aktionen wählen seine üblichen Regeln. Das macht er für seine übliche Wahl und für jede andere sinnvolle Aktion, und er nimmt nur dann eine andere Aktion, wenn sie im Schnitt deutlich besser abschneidet. Jeder Schritt braucht dadurch etwas länger. Deaktiviere dies, um nur nach den Regeln des Solvers vorzugehen.</value>
+  </data>
+  <data name="StandardDynamicOpener" xml:space="preserve">
+    <value>Dynamische Eröffnung</value>
+  </data>
+  <data name="StandardOpener" xml:space="preserve">
+    <value>Eröffnung</value>
+  </data>
+  <data name="StandardOpenerHelp" xml:space="preserve">
+    <value>Wie der Solver Herstellungen beginnt, bei denen er auf Qualität geht. {0} bringt früh viel Fortschritt. {1} baut sofort Qualität auf und eignet sich eher für Rezepte mit geringer Haltbarkeit. „{2}“ ermittelt zu Beginn jeder Herstellung, ob {0} oder {1} die besten Chancen bietet, die gewünschte Qualität zu erreichen, und beginnt damit.</value>
+  </data>
+  <data name="ResetData" xml:space="preserve">
+    <value>Daten zurücksetzen</value>
+  </data>
+  <data name="ResetDataHelp" xml:space="preserve">
+    <value>Jede Schaltfläche setzt eine Einstellung bei allen Rezepten, die eine eigene haben, auf den Standard zurück, und zeigt, wie viele Rezepte das sind. Nichts davon lässt sich rückgängig machen, daher zum Klicken Strg gedrückt halten.</value>
+  </data>
+  <data name="ResetFoodAllRecipes" xml:space="preserve">
+    <value>Gericht bei allen Rezepten zurücksetzen</value>
+  </data>
+  <data name="ResetMedicineAllRecipes" xml:space="preserve">
+    <value>Arznei bei allen Rezepten zurücksetzen</value>
+  </data>
+  <data name="ResetManualsAllRecipes" xml:space="preserve">
+    <value>Leitfäden bei allen Rezepten zurücksetzen</value>
+  </data>
+  <data name="ResetSolversAllRecipes" xml:space="preserve">
+    <value>Solver bei allen Rezepten zurücksetzen</value>
+  </data>
+  <data name="ResetConsumableHelp" xml:space="preserve">
+    <value>Rezepte mit eigener Auswahl verwenden wieder den Standard aus {0}.</value>
+  </data>
+  <data name="ResetSolversHelp" xml:space="preserve">
+    <value>Rezepte mit eigenem Solver lassen wieder Artisan einen wählen, wie bei einem Rezept, das du nie geändert hast.</value>
+  </data>
+  <data name="ResetCosmicHelp" xml:space="preserve">
+    <value>Entfernt alle für Rezepte der Kosmo-Erkundung gespeicherten Einstellungen: Solver, Verbrauchsgegenstände und Experten-Einstellungen.</value>
+  </data>
+  <data name="ResetAllRecipeConfigs" xml:space="preserve">
+    <value>Alle Rezeptkonfigurationen zurücksetzen</value>
+  </data>
+  <data name="ResetAllRecipeConfigsHelp" xml:space="preserve">
+    <value>Entfernt alle für sämtliche Rezepte gespeicherten Einstellungen: Solver, Verbrauchsgegenstände und Experten-Einstellungen. Dadurch wird auch Artisans Konfigurationsdatei kleiner.</value>
+  </data>
+  <data name="ResetDone" xml:space="preserve">
+    <value>Zurückgesetzte Rezepte: {0}</value>
+  </data>
+  <data name="GameLanguage" xml:space="preserve">
+    <value>Sprache der Spieldaten</value>
+  </data>
+  <data name="GameLanguageAutomatic" xml:space="preserve">
+    <value>Automatisch (Artisan folgen)</value>
+  </data>
+  <data name="GameLanguageHelp" xml:space="preserve">
+    <value>Ändert die Sprache von allem, was Artisan direkt aus dem Spiel anzeigt, z. B. die Namen von Gegenständen, Aktionen und Rezepten. „Automatisch“ verwendet dieselbe Sprache wie Artisan oder die deines Spielclients, falls das Spiel diese Sprache nicht enthält. Einige Namen richten sich immer nach deinem Spielclient.</value>
   </data>
 </root>
