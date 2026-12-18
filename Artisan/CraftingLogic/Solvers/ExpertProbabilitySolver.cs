@@ -30,13 +30,13 @@ public sealed class ExpertProbabilitySolverDefinition : ISolverDefinition
 }
 
 /// <summary>
-/// Keeps the original Expert solver as its decision-making baseline. At each step it
+/// Uses the Expert solver, with its configured lookahead, as its baseline. At each step it
 /// evaluates the baseline action and legal synthesis alternatives over multiple random
 /// action-success and condition rolls. Completion probability is weighted ahead of quality.
 /// </summary>
 public sealed class ExpertProbabilitySolver : Solver
 {
-    private const int RolloutCount = 200;
+    private const int RolloutCount = 500;
     private const double RequiredConfidenceZScore = 2.576; // conservative 99% confidence threshold
     private const int MaxRolloutSteps = 100;
 
@@ -50,7 +50,7 @@ public sealed class ExpertProbabilitySolver : Solver
         Skills.BasicSynthesis
     ];
 
-    private ExpertSolver _baseline = new() { Lookahead = false };
+    private ExpertSolver _baseline = new();
 
     public override void SetActiveProfile(ExpertSolverProfiles.ExpertProfile activeProfile)
         => _baseline.SetActiveProfile(activeProfile);
@@ -126,6 +126,8 @@ public sealed class ExpertProbabilitySolver : Solver
         for (var trial = 0; trial < RolloutCount; ++trial)
         {
             var solver = (ExpertSolver)_baseline.Clone();
+            // Evaluate both first actions with the same follow-up rules, without nesting lookahead.
+            solver.Lookahead = false;
             var step = initialStep with { };
 
             // Use the same random stream for every candidate at this exact craft
