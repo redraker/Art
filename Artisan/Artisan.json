@@ -1,16 +1,16 @@
 {
   "Author": "Taurenkey (Puni.sh)",
-  "Name": "Artisan",
-  "Punchline": "A 'simple' crafting plugin.",
-  "Description": "The all-in-one crafting plugin.",
+  "Name": "Artisan (KR)",
+  "Punchline": "전문가 제작을 지원하는 제작 도우미입니다.",
+  "Description": "제작 목록과 매크로를 관리하고 전문가 제작에서 다음 작업을 선택하도록 돕습니다.",
   "InternalName": "Artisan",
   "ApplicableVersion": "any",
   "IconUrl": "https://s3.puni.sh/media/plugin/6/icon-3h8wd5b9qr.png",
   "Tags": [
     "crafting"
   ],
-  "RepoUrl": "https://github.com/PunishXIV/Artisan",
+  "RepoUrl": "https://github.com/redraker/Art",
   "DalamudApiLevel": 15,
-  "DownloadLinkTesting": "https://love.puni.sh/plugins/Artisan/Testing/latest.zip",
-  "ChangeLog": "- Check out the \"What's new\" button in the main window for details."
+  "ChangeLog": "전문가 제작 솔버의 확률 표본 추출 방식과 다음 단계 예측을 개선했습니다.",
+  "AcceptsFeedback": false
 }
